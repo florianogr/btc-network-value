@@ -71,13 +71,14 @@ Alle Metriken enden am 02.11.2026. Die mitgelieferten Spalten `SplyCur-status` u
 
 ## Stichprobe und Vorlauf
 
-- **Analysezeitraum:** 01.01.2012 – 30.06.2026 (`config.SAMPLE_START`, `config.SAMPLE_END`), also
-  5.295 Tage bzw. 174 Monate. Die Out-of-sample-Phase beginnt am 01.01.2020.
+- **Analysezeitraum:** 01.01.2012 – 30.09.2026 (`config.SAMPLE_START`, `config.SAMPLE_END`), also
+  5.387 Tage bzw. 177 Monate. September 2026 ist der letzte Monat mit vollständigen Daten
+  aus beiden Quellen. Die Out-of-sample-Phase beginnt am 01.01.2020.
 - **Vorlauf aus 2011:** Die Rohdaten reichen weiter zurück (Coin Metrics bis 2009, blockchain.com bis
   August 2010). Daten vor 2012 fließen nicht in die Analyse ein. Sie werden nur als Vorlauf für
   gleitende Kennzahlen genutzt, damit diese am 01.01.2012 schon einen Wert haben:
   - NVT Signal: die letzten 90 Tage von 2011
-  - NVT über 365 Tage (Robustheit) und Stock-to-Flow: das ganze Jahr 2011
+  - Velocity und Stock-to-Flow: das ganze Jahr 2011
 - **Panel:** `scripts/02_build_panel.py` berechnet die Kennzahlen auf der ganzen Historie und
   schneidet erst danach auf den Analysezeitraum zu. Im Analysezeitraum fehlt bei keiner Kennzahl
   ein Wert. Das Skript bricht ab, falls doch.
@@ -87,8 +88,8 @@ Alle Metriken enden am 02.11.2026. Die mitgelieferten Spalten `SplyCur-status` u
 | Spalte | Formel | Umsetzung |
 |---|---|---|
 | `CapRealUSD` | `CapMrktCurUSD / CapMVRVCur` | `metrics.realized_cap` |
-| `nvt` | `CapMrktCurUSD` / Mittel von `TxVolUSD` über 90 Tage, mind. 80 Tage vorhanden | `metrics.nvt` (NVT Signal nach Kalichkin 2018) |
-| `nvt_365` | wie `nvt`, über 365 Tage, mind. 330 Tage vorhanden | Robustheit, analog zum Jahresgewinn im KGV |
+| `nvt` | `CapMrktCurUSD` / Mittel von `TxVolUSD` über 90 Tage, mind. 81 Tage (90 %) vorhanden | `metrics.nvt` (NVT Signal nach Kalichkin 2018) |
+| `velocity_1y` | (Mittel von `TxVolUSD` über 365 Tage × 365) / `CapMrktCurUSD`, mind. 330 Tage (90 %) vorhanden | `metrics.velocity` (Quantitätstheorie MV = PQ), entspricht 365 / NVT mit 365-Tage-Fenster |
 | `sf` | `SplyCur / (SplyCur − SplyCur vor 365 Tagen)` | `metrics.stock_to_flow` |
 | `metcalfe` | `AdrActCnt²` (Skalierung wird in der Regression geschätzt) | `metrics.metcalfe_value` |
 

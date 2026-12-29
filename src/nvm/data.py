@@ -49,7 +49,7 @@ def load_raw(name: str) -> pd.DataFrame:
 
 
 def load_panel(freq: str = "daily") -> pd.DataFrame:
-    """Liest den Master-Datensatz (Panel 2012-01-01 bis 2026-06-30).
+    """Liest den Master-Datensatz (Panel 2012-01-01 bis 2026-09-30).
 
     Alle Analysen lesen nur hierüber:
 

@@ -17,16 +17,17 @@ def main() -> None:
     panel = raw.reindex(days).join(tx_volume.rename("TxVolUSD"), how="left")
 
     # Kennzahlen auf der ganzen Historie berechnen, erst danach auf die Stichprobe zuschneiden.
-    # So liefern die Tage vor SAMPLE_START den Vorlauf (NVT: 90 bzw. 365 Tage, S2F: 365 Tage).
+    # So liefern die Tage vor SAMPLE_START den Vorlauf
+    # (NVT: 90 Tage, Velocity und S2F: 365 Tage).
     panel["CapRealUSD"] = metrics.realized_cap(panel["CapMrktCurUSD"], panel["CapMVRVCur"])
     panel["nvt"] = metrics.nvt(
         panel["CapMrktCurUSD"], panel["TxVolUSD"], config.NVT_WINDOW, config.NVT_MIN_DAYS
     )
-    panel["nvt_365"] = metrics.nvt(
+    panel["velocity_1y"] = metrics.velocity(
         panel["CapMrktCurUSD"],
         panel["TxVolUSD"],
-        config.NVT_WINDOW_ROBUST,
-        config.NVT_MIN_DAYS_ROBUST,
+        config.VELOCITY_WINDOW,
+        config.VELOCITY_MIN_DAYS,
     )
     panel["sf"] = metrics.stock_to_flow(panel["SplyCur"])
     panel["metcalfe"] = metrics.metcalfe_value(panel["AdrActCnt"])

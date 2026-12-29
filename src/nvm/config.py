@@ -25,20 +25,21 @@ PANEL_DAILY = PROCESSED_DIR / "panel_daily.parquet"
 PANEL_MONTHLY = PROCESSED_DIR / "panel_monthly.parquet"
 
 # --- Stichprobe -------------------------------------------------------------
-# Gemeinsam festgelegt am 10.11.2026. Nicht mehr ändern.
+# Gemeinsam festgelegt am 10.11.2026, Ende am 13.11.2026 auf September 2026 verlängert.
 # Daten vor SAMPLE_START dienen nur als Vorlauf für gleitende Kennzahlen (NVT, S2F),
 # sie fließen nicht in die Analyse ein.
 SAMPLE_START = pd.Timestamp("2012-01-01")
-SAMPLE_END = pd.Timestamp("2026-06-30")
+SAMPLE_END = pd.Timestamp("2026-09-30")  # letzter vollständiger Monat
 OOS_START = pd.Timestamp("2020-01-01")  # Beginn der Out-of-sample-Phase
 
 # --- Kennzahlen ---------------------------------------------------------------
 # NVT Signal (Kalichkin 2018): Market Cap / gleitender Mittelwert des Transaktionsvolumens.
 # Fehlen einzelne Tage, wird über die vorhandenen gemittelt, solange genug Tage da sind.
 NVT_WINDOW = 90  # Hauptvariante
-NVT_MIN_DAYS = 80
-NVT_WINDOW_ROBUST = 365  # Robustheit: Jahresvolumen, analog zum Jahresgewinn im KGV
-NVT_MIN_DAYS_ROBUST = 330
+NVT_MIN_DAYS = 81  # 90 % des Fensters
+# Velocity (Quantitätstheorie): Jahresvolumen / Market Cap, Jahresvolumen = 365-Tage-Mittel x 365
+VELOCITY_WINDOW = 365
+VELOCITY_MIN_DAYS = 330  # 90 % des Fensters
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [
