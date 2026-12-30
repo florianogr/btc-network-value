@@ -91,13 +91,13 @@ def built():
 @pytest.mark.parametrize("col", ["fv_nvt", "fv_velocity", "fv_metcalfe"])
 def test_mean_log_deviation_is_zero(built, col):
     """Im Monatspanel ist der Mittelwert von ln(MC / FV) null (F3)."""
-    _, monthly, _ = built
+    monthly = built.monthly
     assert len(monthly) == 177
     assert np.log(monthly["CapMrktCurUSD"] / monthly[col]).mean() == pytest.approx(0, abs=1e-10)
 
 
 def test_both_panels_use_same_constants(built):
     """An den Monatsenden stimmen Tages- und Monatspanel überein."""
-    daily, monthly, _ = built
+    daily, monthly = built.daily, built.monthly
     cols = ["fv_nvt", "fv_velocity", "fv_metcalfe", "fv_mvrv"]
     pd.testing.assert_frame_equal(daily.loc[monthly.index, cols], monthly[cols], check_freq=False)

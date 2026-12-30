@@ -1,7 +1,7 @@
 """Zentrale Konstanten. Zeiträume, Stichtage und Pfade werden NUR hier geändert.
 
-Wer einen Wert ändert, macht das per Pull Request, damit alle drei Teile
-mit demselben Stand rechnen.
+Alle Skripte lesen die Werte von hier und rechnen dadurch mit demselben Stand.
+Nummern in Klammern (K1, F3, ...) verweisen auf das Annahmen-Dokument.
 """
 
 from pathlib import Path
@@ -24,11 +24,12 @@ SNAPSHOT_DIR = RAW_DIR / SNAPSHOT_DATE
 
 PANEL_DAILY = PROCESSED_DIR / "panel_daily.parquet"
 PANEL_MONTHLY = PROCESSED_DIR / "panel_monthly.parquet"
+PANEL_S2F = PROCESSED_DIR / "panel_s2f.parquet"
 
 # --- Stichprobe -------------------------------------------------------------
 # Gemeinsam festgelegt am 10.11.2026, Ende am 13.11.2026 auf September 2026 verlängert.
 # Daten vor SAMPLE_START dienen nur als Vorlauf für gleitende Kennzahlen (NVT, S2F),
-# sie fließen nicht in die Analyse ein.
+# sie fließen nicht in die Analyse ein. Ausnahme ist Stock-to-Flow (S2F_START).
 SAMPLE_START = pd.Timestamp("2012-01-01")
 SAMPLE_END = pd.Timestamp("2026-09-30")  # letzter vollständiger Monat
 OOS_START = pd.Timestamp("2020-01-01")  # Beginn der Out-of-sample-Phase
@@ -46,6 +47,21 @@ ADDRESS_WINDOW = 30
 # Stichtag für die Handrechnung des NVT Signals (checks/nvt_<Datum>.csv)
 NVT_CHECK_DATE = pd.Timestamp("2020-12-31")
 
+# --- Stock-to-Flow nach PlanB (2019) ---------------------------------------------
+S2F_START = pd.Timestamp("2010-07-01")  # erster Monat mit Preisdaten (F11)
+S2F_FIT_END = pd.Timestamp("2019-02-28")  # Ende der Schätzung wie bei PlanB (F19)
+S2F_LOST_COINS = 1_000_000  # Abzug vom Bestand für verlorene BTC (F19)
+S2F_HAC_LAGS = 12  # Newey-West-Lags in Monaten (F19)
+# Veröffentlichte Werte zum Vergleich in s2f_replication.tex
+PLANB_2019 = {
+    "start": pd.Timestamp("2009-12-01"),
+    "end": pd.Timestamp("2019-02-28"),
+    "months": 111,
+    "constant": 14.6,
+    "exponent": 3.3,
+    "r2": 0.95,
+}
+
 # --- Methoden in den Abbildungen ------------------------------------------------
 # Spalte des Fair Values im Panel -> Titel. Einzige Liste der Methoden: Eine neue Zeile hier
 # ergänzt das Diagramm in overview.pdf und deviation.pdf (F13, F17).
@@ -54,7 +70,10 @@ METHODS = {
     "fv_velocity": "Velocity",
     "fv_metcalfe": "Metcalfe",
     "fv_mvrv": "MVRV",
+    "fv_s2f": "Stock-to-Flow",
 }
+# Methoden, deren Schätzung vor dem Ende der Stichprobe aufhört: senkrechte Linie im Diagramm
+METHODS_FIT_END = {"fv_s2f": S2F_FIT_END}
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [

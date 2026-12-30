@@ -44,6 +44,21 @@ def stock_to_flow(supply: pd.Series, days: int = 365) -> pd.Series:
     return supply / flow
 
 
+def stock_to_flow_planb(
+    supply: pd.Series, monthly_issuance: pd.Series, lost_coins: float
+) -> pd.Series:
+    """Stock-to-Flow nach PlanB (2019), Monatswerte (F19).
+
+    (Bestand am Monatsende - verlorene BTC) / (im Monat neu geschürfte BTC x 12)
+    """
+    return (supply - lost_coins) / (monthly_issuance * 12)
+
+
+def s2f_fair_value(sf: pd.Series, a: float, b: float) -> pd.Series:
+    """Fair Value aus ln(MC) = a + b ln(SF): exp(a) x SF^b in USD (F19)."""
+    return np.exp(a) * sf**b
+
+
 def metcalfe_value(active_addresses: pd.Series, window: int = 30) -> pd.Series:
     """Metcalfe-Wert n², n = gleitender Mittelwert der aktiven Adressen (K4, F18).
 

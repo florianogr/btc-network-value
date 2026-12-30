@@ -51,14 +51,20 @@ def load_raw(name: str) -> pd.DataFrame:
 def load_panel(freq: str = "daily") -> pd.DataFrame:
     """Liest den Master-Datensatz (Panel 2012-01-01 bis 2026-09-30).
 
+    "s2f" sind Monatswerte für Stock-to-Flow ab Juli 2010 (F11).
+
     Alle Analysen lesen nur hierüber:
 
     from nvm import data
-    panel = data.load_panel("monthly")   # oder "daily"
+    panel = data.load_panel("monthly")   # oder "daily", "s2f"
     """
-    paths = {"daily": config.PANEL_DAILY, "monthly": config.PANEL_MONTHLY}
+    paths = {
+        "daily": config.PANEL_DAILY,
+        "monthly": config.PANEL_MONTHLY,
+        "s2f": config.PANEL_S2F,
+    }
     if freq not in paths:
-        raise ValueError(f"freq muss 'daily' oder 'monthly' sein, nicht {freq!r}")
+        raise ValueError(f"freq muss 'daily', 'monthly' oder 's2f' sein, nicht {freq!r}")
     if not paths[freq].exists():
         raise FileNotFoundError(
             f"{paths[freq]} fehlt. Erst bauen: uv run python scripts/02_build_panel.py"

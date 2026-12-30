@@ -1,12 +1,22 @@
-"""Baut aus den Rohdaten panel_daily.parquet und panel_monthly.parquet.
+"""Baut aus den Rohdaten panel_daily.parquet, panel_monthly.parquet und panel_s2f.parquet.
 
 Schreibt außerdem checks/nvt_<Datum>.csv zum Nachrechnen des NVT Signals von Hand.
 Nummern in Klammern (K1, F3, ...) verweisen auf das Annahmen-Dokument.
 """
 
+from typing import NamedTuple
+
 import pandas as pd
 
-from nvm import config, data, metrics
+from nvm import config, data, econometrics, metrics
+
+
+class Panels(NamedTuple):
+    daily: pd.DataFrame
+    monthly: pd.DataFrame
+    s2f: pd.DataFrame
+    normal: pd.Series  # Normalwerte der Fair Values (F3)
+    s2f_params: pd.Series  # a und b der Stock-to-Flow-Regression (F19)
 
 
 def to_monthly(daily: pd.DataFrame) -> pd.DataFrame:
@@ -14,8 +24,34 @@ def to_monthly(daily: pd.DataFrame) -> pd.DataFrame:
     return daily.resample("ME").last()
 
 
-def build() -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
-    """Berechnet Tagespanel, Monatspanel und die Normalwerte der Fair Values (F3)."""
+def check_missing(df: pd.DataFrame, name: str) -> None:
+    missing = df.isna().sum()
+    if missing.any():
+        raise SystemExit(f"Fehlende Werte in {name}:\n{missing[missing > 0]}")
+
+
+def build_s2f(daily: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Monatswerte für Stock-to-Flow ab Juli 2010 (F11), dazu a und b der Schätzung (F19).
+
+    `daily` ist die ganze Historie, weil das Monatspanel erst 2012 beginnt.
+    """
+    daily = daily.loc[config.S2F_START : config.SAMPLE_END]
+    check_missing(daily[["SplyCur", "IssTotNtv"]], "den Tagesdaten für Stock-to-Flow")
+    s2f = to_monthly(daily[["CapMrktCurUSD", "SplyCur", "sf"]])
+    s2f["IssMonthNtv"] = daily["IssTotNtv"].resample("ME").sum()
+    s2f["sf_planb"] = metrics.stock_to_flow_planb(
+        s2f["SplyCur"], s2f["IssMonthNtv"], config.S2F_LOST_COINS
+    )
+    params = econometrics.fit_s2f(
+        s2f["CapMrktCurUSD"], s2f["sf_planb"], config.S2F_FIT_END, config.S2F_HAC_LAGS
+    ).params
+    s2f["fv_s2f"] = metrics.s2f_fair_value(s2f["sf_planb"], params["a"], params["b"])
+    check_missing(s2f, "panel_s2f")
+    return s2f, params
+
+
+def build() -> Panels:
+    """Berechnet alle Panels und die geschätzten Konstanten, ohne Dateien zu schreiben."""
     raw = data.load_raw("coinmetrics_btc_daily").apply(pd.to_numeric, errors="coerce")
     # Metadaten-Spalten des API-Clients, in der Community-Version immer leer
     raw = raw.drop(columns=["SplyCur-status", "SplyCur-status-time"])
@@ -57,20 +93,23 @@ def build() -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
         )
     )
 
-    panel = panel.loc[config.SAMPLE_START : config.SAMPLE_END]
-    missing = panel.drop(columns="TxVolUSD").isna().sum()
-    if missing.any():
-        raise SystemExit(f"Fehlende Werte in der Stichprobe:\n{missing[missing > 0]}")
+    s2f, s2f_params = build_s2f(panel)
 
-    return panel, to_monthly(panel), normal
+    panel = panel.loc[config.SAMPLE_START : config.SAMPLE_END]
+    monthly = to_monthly(panel).join(s2f["fv_s2f"])
+    check_missing(panel.drop(columns="TxVolUSD"), "panel_daily")
+    check_missing(monthly, "panel_monthly")
+
+    return Panels(panel, monthly, s2f, normal, s2f_params)
 
 
 def main() -> None:
-    panel, monthly, normal = build()
+    panel, monthly, s2f, normal, s2f_params = build()
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     panel.to_parquet(config.PANEL_DAILY)
     monthly.to_parquet(config.PANEL_MONTHLY)
+    s2f.to_parquet(config.PANEL_S2F)
 
     # Eingangsdaten des NVT Signals am Stichtag, zum Nachrechnen von Hand (K1)
     window = panel.loc[: config.NVT_CHECK_DATE, ["CapMrktCurUSD", "TxVolUSD"]]
@@ -84,6 +123,7 @@ def main() -> None:
         f"Normalwerte: NVT Signal {normal['nvt']:.4f}, "
         f"Velocity {normal['velocity_1y']:.4f}, c {normal['c']:.6f}"
     )
+    print(f"Stock-to-Flow: {len(s2f)} Monate, a {s2f_params['a']:.4f}, b {s2f_params['b']:.4f}")
 
 
 if __name__ == "__main__":

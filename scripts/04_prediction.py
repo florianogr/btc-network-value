@@ -1,4 +1,4 @@
-"""Person A: Prognosekraft des NVT (Granger, Out-of-sample-R² ab OOS_START).
+"""Prognosekraft des NVT (Granger, Out-of-sample-R² ab OOS_START).
 
 Ausgaben: output/figures/nvt.pdf, output/tables/granger_nvt.tex, ...
 """
@@ -18,7 +18,7 @@ def main() -> None:
     ax.set_yscale("log")
     ax.legend()
     plotting.save_figure(fig, "nvt")
-    # TODO (A): Renditen bilden, Granger-Tests, rollierende Prognosen, oos_r2
+    # TODO: Renditen bilden, Granger-Tests, rollierende Prognosen, oos_r2
 
 
 if __name__ == "__main__":

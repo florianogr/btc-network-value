@@ -29,13 +29,13 @@ des Datenstands und ist nicht Teil von `run_all.py`.
 
 ```
 data/raw/<datum>/        eingefrorener Datenstand, nie bearbeiten (Herkunft in SOURCES.md)
-data/processed/          panel_daily.parquet, panel_monthly.parquet (wird erzeugt)
+data/processed/          panel_daily, panel_monthly, panel_s2f (.parquet, wird erzeugt)
 src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum, Methoden (METHODS)
 src/nvm/data.py          Download + Laden
 src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values
-src/nvm/econometrics.py  ADF/KPSS, Kointegration, VECM, Granger, OOS-R²
+src/nvm/econometrics.py  ADF/KPSS, Kointegration, VECM, Granger, OOS-R², S2F-Schätzung
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
-scripts/                 01_download, 02_build_panel, 03_long_run (B), 04_prediction (A), 05_s2f (C),
+scripts/                 01_download, 02_build_panel, 03_long_run, 04_prediction, 05_s2f,
                          06_figures (Marktwert und Fair Values), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
 tests/                   pytest-Tests der Kennzahlen, Fair Values und Ausgaben
@@ -53,10 +53,11 @@ output/                  figures/ und tables/ für Overleaf
   from nvm import data
   panel = data.load_panel("monthly")   # 177 Monate; "daily" für 5.387 Tage
   ```
+
+  Nur für Stock-to-Flow gibt es zusätzlich `data.load_panel("s2f")`: 195 Monate ab Juli 2010.
 - **Konstanten nur in `src/nvm/config.py`.** Stichprobe, OOS-Start, Halvings, ETF-Start.
 - **Notebooks zum Ausprobieren, Skripte für Ergebnisse.** Was in die Arbeit kommt, erzeugt `run_all.py`.
-- **Branches und Pull Requests.** Eigener Branch je Person (`a/nvt`, `b/vecm`, `c/s2f`),
-  Merge in `main` nur per Pull Request nach Review durch eine andere Person.
+- **Direkt auf `main`.** Vor jedem Commit müssen ruff, pytest und `run_all.py` fehlerfrei laufen.
 - **Output im Paper-Format.** Abbildungen über `plotting.save_figure()`, Tabellen über
   `plotting.save_table()`. Keine Zahlen von Hand abtippen.
 - **Beschriftungen auf Englisch.** Gilt für alle Abbildungen und Tabellen. Linien müssen in Graustufen
@@ -69,11 +70,10 @@ output/                  figures/ und tables/ für Overleaf
 
 ```bash
 git switch main && git pull
-git switch -c a/nvt              # bzw. b/vecm, c/s2f
 # ... arbeiten ...
 uv run ruff check . && uv run pytest && uv run python scripts/run_all.py
 git add -A && git commit -m "NVT: Granger-Tests"
-git push -u origin a/nvt         # dann Pull Request auf GitHub öffnen
+git push
 ```
 
 Neues Paket: `uv add <paket>`, dann `pyproject.toml` und `uv.lock` mitcommitten.
@@ -92,6 +92,6 @@ Die Dateinamen bleiben stabil, bei Änderungen also nur ersetzen.
 
 | Meilenstein | Datum |
 |---|---|
-| Ergebnisse festhalten | 06.12.2026 |
-| Rohfassung | 20.12.2026 |
+| Ergebnisse festhalten | 08.01.2027 |
+| Rohfassung | 13.01.2027 |
 | Abgabe | 20.01.2027 |

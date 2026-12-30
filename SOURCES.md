@@ -60,6 +60,14 @@ Alle Metriken enden am 02.11.2026. Die mitgelieferten Spalten `SplyCur-status` u
 **Zitiervorschlag:** Blockchain.com (2026): Estimated Transaction Value (USD).
 <https://www.blockchain.com/explorer/charts/estimated-transaction-volume-usd>, abgerufen am 03.11.2026.
 
+## Vergleichswerte aus PlanB (2019)
+
+Für `output/tables/s2f_replication.tex` (Konstanten in `config.PLANB_2019`): Zeitraum 12/2009 bis 02/2019,
+111 Monate, Konstante 14,6, Exponent 3,3, R² 0,95. Die Werte sind aus der Veröffentlichung übernommen,
+nicht von uns berechnet.
+
+**Quelle:** PlanB (2019): Modeling Bitcoin's Value with Scarcity. Medium, März 2019.
+
 ## Ereignisdaten (in `src/nvm/config.py`)
 
 - **Bitcoin-Halvings** bei den Blockhöhen 210.000, 420.000, 630.000 und 840.000: 28.11.2012,
@@ -75,11 +83,13 @@ Alle Metriken enden am 02.11.2026. Die mitgelieferten Spalten `SplyCur-status` u
   5.387 Tage bzw. 177 Monate. September 2026 ist der letzte Monat mit vollständigen Daten
   aus beiden Quellen. Die Out-of-sample-Phase beginnt am 01.01.2020.
 - **Vorlauf aus 2011:** Die Rohdaten reichen weiter zurück (Coin Metrics bis 2009, blockchain.com bis
-  August 2010). Daten vor 2012 fließen nicht in die Analyse ein. Sie werden nur als Vorlauf für
+  August 2010). Daten vor 2012 fließen außer bei Stock-to-Flow nicht in die Analyse ein. Sie werden nur als Vorlauf für
   gleitende Kennzahlen genutzt, damit diese am 01.01.2012 schon einen Wert haben:
   - Metcalfe: die letzten 29 Tage von 2011
   - NVT Signal: die letzten 89 Tage von 2011
   - Velocity und Stock-to-Flow: das ganze Jahr 2011
+- **Stock-to-Flow (F11):** Die Schätzung braucht Werte ab Juli 2010, dem ersten Monat mit Preisdaten.
+  Sie stehen in einem eigenen Panel `panel_s2f` mit 195 Monatswerten von 07/2010 bis 09/2026.
 - **Panel:** `scripts/02_build_panel.py` berechnet die Kennzahlen auf der ganzen Historie und
   schneidet erst danach auf den Analysezeitraum zu. Im Analysezeitraum fehlt bei keiner Kennzahl
   ein Wert. Das Skript bricht ab, falls doch.
@@ -91,7 +101,8 @@ Alle Metriken enden am 02.11.2026. Die mitgelieferten Spalten `SplyCur-status` u
 | `CapRealUSD` | `CapMrktCurUSD / CapMVRVCur` | `metrics.realized_cap` |
 | `nvt` | `CapMrktCurUSD` / Mittel von `TxVolUSD` über 90 Tage, mind. 81 Tage (90 %) vorhanden | `metrics.nvt` (NVT Signal nach Kalichkin 2018) |
 | `velocity_1y` | (Mittel von `TxVolUSD` über 365 Tage × 365) / `CapMrktCurUSD`, mind. 330 Tage (90 %) vorhanden | `metrics.velocity` (Quantitätstheorie MV = PQ), entspricht 365 / NVT mit 365-Tage-Fenster |
-| `sf` | `SplyCur / (SplyCur − SplyCur vor 365 Tagen)` | `metrics.stock_to_flow` |
+| `sf` | `SplyCur / (SplyCur − SplyCur vor 365 Tagen)` | `metrics.stock_to_flow`, für den Robustheitstest |
+| `sf_planb` | (`SplyCur` am Monatsende − 1.000.000) / (Summe von `IssTotNtv` im Monat × 12), nur in `panel_s2f` (F19) | `metrics.stock_to_flow_planb` |
 | `metcalfe` | (Mittel von `AdrActCnt` über 30 Tage)², alle 30 Tage vorhanden (K4, F18) | `metrics.metcalfe_value` |
 | `metcalfe_daily` | `AdrActCnt²` ohne Glättung, nur für den Robustheitstest (F18) | `metrics.metcalfe_value` mit `window=1` |
 
@@ -102,6 +113,7 @@ weil am Wochenende weniger Adressen aktiv sind.
 ## Fair Values
 
 Alle Fair Values (FV) sind Marktkapitalisierungen in USD und stehen im Tages- und im Monatspanel.
+Ausnahme: `fv_s2f` gibt es nur monatlich, in `panel_s2f` und im Monatspanel.
 
 | Spalte | Formel | Annahme |
 |---|---|---|
@@ -109,6 +121,7 @@ Alle Fair Values (FV) sind Marktkapitalisierungen in USD und stehen im Tages- un
 | `fv_velocity` | (Mittel von `TxVolUSD` über 365 Tage × 365) / normale Velocity | K3 |
 | `fv_metcalfe` | c × `metcalfe` | K4 |
 | `fv_mvrv` | `CapRealUSD` | K5 |
+| `fv_s2f` | exp(a) × `sf_planb`^b | F19 |
 
 - **Umsetzung:** `metrics.fair_values`, die Normalwerte kommen aus `metrics.normal_values`.
 - **Normalwerte (F3):** Das normale NVT Signal, die normale Velocity und c = `CapMrktCurUSD / metcalfe`
@@ -118,6 +131,10 @@ Alle Fair Values (FV) sind Marktkapitalisierungen in USD und stehen im Tages- un
   Für MVRV gilt das nicht, weil dort keine Konstante geschätzt wird.
 - **Ganze Stichprobe:** Die Normalwerte nutzen Daten bis September 2026. Ein Fair Value für 2020
   enthält also Informationen, die 2020 noch nicht bekannt waren.
+- **Stock-to-Flow (F19):** a und b kommen aus der Regression ln(`CapMrktCurUSD`) = a + b · ln(`sf_planb`),
+  geschätzt mit OLS über 104 Monate von 07/2010 bis 02/2019 (`econometrics.fit_s2f`). Die Standardfehler
+  sind nach Newey-West mit 12 Lags berechnet, ohne Korrektur für kleine Stichproben. Nach 02/2019 bleiben
+  a und b fest.
 - **Kontrolle:** `checks/nvt_2020-12-31.csv` enthält Marktkapitalisierung und Transaktionsvolumen der
   90 Tage bis einschließlich 31.12.2020, um das NVT Signal von Hand nachzurechnen. Die Datei
   erzeugt `02_build_panel.py`.

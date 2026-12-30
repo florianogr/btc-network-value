@@ -1,7 +1,8 @@
-"""Ökonometrische Bausteine: Einheitswurzeltests, Kointegration, VECM, Granger, OOS-R²."""
+"""Ökonometrische Bausteine: Einheitswurzeltests, Kointegration, VECM, Granger, OOS-R², S2F."""
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 from statsmodels.tsa.stattools import adfuller, grangercausalitytests, kpss
 from statsmodels.tsa.vector_ar.vecm import VECM, coint_johansen
 
@@ -29,6 +30,16 @@ def johansen(df: pd.DataFrame, det_order: int = 0, k_ar_diff: int = 1) -> pd.Dat
         {"Trace": res.lr1, "5% crit.": res.cvt[:, 1]},
         index=[f"r <= {i}" for i in range(len(res.lr1))],
     )
+
+
+def fit_s2f(market_cap: pd.Series, sf: pd.Series, end: pd.Timestamp, hac_lags: int):
+    """OLS ln(MC) = a + b ln(SF) mit Newey-West-Standardfehlern (F19).
+
+    Nutzt nur Monate bis einschließlich `end`. Parameter im Ergebnis: "a" und "b".
+    """
+    df = pd.DataFrame({"mc": market_cap, "sf": sf}).loc[:end]
+    x = pd.DataFrame({"a": 1.0, "b": np.log(df["sf"])})
+    return sm.OLS(np.log(df["mc"]), x).fit(cov_type="HAC", cov_kwds={"maxlags": hac_lags})
 
 
 def fit_vecm(df: pd.DataFrame, k_ar_diff: int = 1, coint_rank: int = 1, deterministic="ci"):

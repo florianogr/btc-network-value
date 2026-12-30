@@ -1,4 +1,4 @@
-"""Person B: langfristige Beziehung zwischen Preis und Netzwerkwert (ADF/KPSS, Johansen, VECM).
+"""Langfristige Beziehung zwischen Preis und Netzwerkwert (ADF/KPSS, Johansen, VECM).
 
 Ausgaben: output/tables/unit_roots.tex, output/tables/johansen.tex, ...
 """
@@ -12,7 +12,7 @@ def main() -> None:
 
     plotting.save_table(econometrics.unit_root_table(logs), "unit_roots")
     plotting.save_table(econometrics.johansen(logs), "johansen")
-    # TODO (B): VECM schätzen, Anpassungskoeffizienten tabellieren, Abbildungen
+    # TODO: VECM schätzen, Anpassungskoeffizienten tabellieren, Abbildungen
 
 
 if __name__ == "__main__":

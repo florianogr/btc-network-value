@@ -31,13 +31,39 @@ def set_style() -> None:
     )
 
 
-def mark_events(ax, halvings: bool = True, etf: bool = True) -> None:
-    """Zeichnet Halvings und ETF-Start als senkrechte Linien ein."""
+def mark_events(
+    ax, halvings: bool = True, etf: bool = True, halving_label: str | None = None
+) -> None:
+    """Zeichnet Halvings und ETF-Start als senkrechte Linien ein.
+
+    Mit `halving_label` erscheinen die Halvings einmal in der Legende.
+    """
     if halvings:
-        for d in config.HALVINGS:
-            ax.axvline(d, color="#777777", linewidth=0.6, linestyle=":")
+        for i, d in enumerate(config.HALVINGS):
+            label = halving_label if i == 0 else None
+            ax.axvline(d, color="#777777", linewidth=0.6, linestyle=":", label=label)
     if etf:
         ax.axvline(config.ETF_START, color="#000000", linewidth=0.6, linestyle="--")
+
+
+def mark_fit_end(ax, date: pd.Timestamp) -> None:
+    """Senkrechte Linie am Ende der Schätzung, danach bleiben die Parameter fest."""
+    ax.axvline(
+        date,
+        color="#555555",
+        linewidth=0.8,
+        linestyle="-.",
+        label=f"End of estimation ({date:%m/%Y})",
+    )
+
+
+def shared_legend(fig, axes, ncols: int = 3) -> None:
+    """Eine Legende unter der Abbildung, jede Beschriftung aus allen Diagrammen nur einmal."""
+    entries = {}
+    for ax in axes:
+        for handle, label in zip(*ax.get_legend_handles_labels(), strict=True):
+            entries.setdefault(label, handle)
+    fig.legend(entries.values(), entries.keys(), loc="outside lower center", ncols=ncols)
 
 
 def panel_grid(titles: list[str], ncols: int = 2):
@@ -83,7 +109,7 @@ def save_table(df: pd.DataFrame, name: str, float_format: str = "%.3f", **kwargs
     kwargs.setdefault("escape", True)
     tex = df.to_latex(float_format=float_format, **kwargs)
     # "<" erscheint in der LaTeX-Standardkodierung im Text als "¡"
-    tex = tex.replace("<=", r"$\leq$")
+    tex = tex.replace("<=", r"$\leq$").replace("R²", "$R^2$")
     (config.TABLES_DIR / f"{name}.tex").write_text(tex, encoding="utf-8")
 
 
