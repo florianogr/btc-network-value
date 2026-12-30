@@ -1,6 +1,7 @@
 """Baut aus den Rohdaten panel_daily.parquet, panel_monthly.parquet und panel_s2f.parquet.
 
-Schreibt außerdem checks/nvt_<Datum>.csv zum Nachrechnen des NVT Signals von Hand.
+Schreibt außerdem nach checks/, zum Nachrechnen in Excel: nvt_<Datum>.csv (NVT Signal) und
+panel_monthly.csv (Marktkapitalisierung, Fair Values und Vergleichsreihen).
 Nummern in Klammern (K1, F3, ...) verweisen auf das Annahmen-Dokument.
 """
 
@@ -123,6 +124,12 @@ def build() -> Panels:
     return Panels(panel, monthly, s2f, normal, s2f_params)
 
 
+def save_check(df: pd.DataFrame, name: str) -> None:
+    """Schreibt checks/<name>.csv mit Semikolon und Dezimalkomma, für deutsches Excel."""
+    config.CHECKS_DIR.mkdir(parents=True, exist_ok=True)
+    df.to_csv(config.CHECKS_DIR / f"{name}.csv", index_label="date", sep=";", decimal=",")
+
+
 def main() -> None:
     panel, monthly, s2f, normal, s2f_params = build()
 
@@ -133,9 +140,9 @@ def main() -> None:
 
     # Eingangsdaten des NVT Signals am Stichtag, zum Nachrechnen von Hand (K1)
     window = panel.loc[: config.NVT_CHECK_DATE, ["CapMrktCurUSD", "TxVolUSD"]]
-    config.CHECKS_DIR.mkdir(parents=True, exist_ok=True)
-    window.tail(config.NVT_WINDOW).to_csv(
-        config.CHECKS_DIR / f"nvt_{config.NVT_CHECK_DATE:%Y-%m-%d}.csv", index_label="date"
+    save_check(window.tail(config.NVT_WINDOW), f"nvt_{config.NVT_CHECK_DATE:%Y-%m-%d}")
+    save_check(
+        monthly[["CapMrktCurUSD", *config.METHODS, *config.COMPARISONS]], config.PANEL_MONTHLY.stem
     )
 
     print(f"Panel: {panel.shape[0]} Tage, {panel.shape[1]} Spalten")

@@ -4,6 +4,7 @@ Alle Skripte lesen die Werte von hier und rechnen dadurch mit demselben Stand.
 Nummern in Klammern (K1, F3, ...) verweisen auf das Annahmen-Dokument.
 """
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -99,6 +100,12 @@ MIN_TESTS_PASSED = 2  # so viele der drei Tests müssen bestanden sein (F5)
 COINTEGRATION_METHODS = ["fv_nvt", "fv_velocity", "fv_metcalfe", "fv_mvrv"]
 # Alle Reihen in den Tests: die vier Methoden und die Vergleichsreihen, Spalte -> Titel
 TEST_SERIES = {col: METHODS[col] for col in COINTEGRATION_METHODS} | COMPARISONS
+# Reihen der Kontrollrechnung zu Kriterium 2 (F31), künstliche Reihen wie in F29
+COINTEGRATION_FALSE_ALARM_SERIES = [*COINTEGRATION_METHODS, "fv_placebo"]
+# Prozesse für die Kontrollrechnung, zwei Kerne bleiben frei. Ohne Einfluss auf die Ergebnisse
+WORKERS = max(1, (os.cpu_count() or 1) - 2)
+# Metcalfe mit geschätztem Exponenten (F32)
+METCALFE_HAC_LAGS = 12  # Newey-West-Lags in Monaten
 
 # --- Wer folgt wem (Kriterium 3) ------------------------------------------------
 EXTRA_LAGS = 1  # zusätzliche, nicht getestete Lags nach Toda-Yamamoto (F25)
@@ -114,14 +121,14 @@ BOUNDS_UPPER = 5.73
 MOMENTUM_MONTHS = 12  # ln MC minus ln MC vor 12 Monaten (F28)
 FORECAST_HORIZONS = (1, 3, 6, 12)  # Monate, Hauptergebnis ist der erste Wert (F6)
 CLOCK = "Clock (ln days since 01/2009)"  # Tage seit GENESIS_DATE (F29)
-# Kontrollrechnung: Wie oft besteht eine Kennzahl ohne Bezug zur MC (F29)?
+# Kontrollrechnung: Wie oft besteht eine Kennzahl ohne Bezug zur MC (F29, F31)?
 FALSE_ALARM_SERIES = 1_000  # künstliche Reihen je Wachstumsvariante
 FALSE_ALARM_SEED = 20191231  # fester Seed, damit die Anteile reproduzierbar sind
 FALSE_ALARM_METRICS = ["fv_nvt", "fv_metcalfe"]
 
 # --- Ergebnistabelle -------------------------------------------------------------
-# Zeilen von results.tex: alle Methoden und das Placebo (F30)
-RESULT_SERIES = METHODS | {"fv_placebo": COMPARISONS["fv_placebo"]}
+# Zeilen von results.tex: alle Methoden und das Placebo (F30), hier mit kurzem Namen
+RESULT_SERIES = METHODS | {"fv_placebo": "Placebo"}
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [
@@ -130,7 +137,6 @@ HALVINGS = [
     pd.Timestamp("2020-05-11"),
     pd.Timestamp("2024-04-20"),
 ]
-ETF_START = pd.Timestamp("2024-01-11")  # Handelsstart der US-Spot-ETFs
 
 # --- Datenquellen -----------------------------------------------------------
 ASSET = "btc"
@@ -143,9 +149,9 @@ COINMETRICS_METRICS = [
     "CapMVRVCur",  # MVRV, daraus Realized Cap
     "AdrActCnt",  # aktive Adressen (für Metcalfe)
     "SplyCur",  # umlaufende Menge (für Stock-to-Flow)
-    "TxCnt",  # Anzahl Transaktionen
+    "TxCnt",  # Anzahl Transaktionen (derzeit nicht verwendet)
     "IssTotNtv",  # neu geschürfte BTC pro Tag (Flow für Stock-to-Flow)
-    "HashRate",  # Hashrate
+    "HashRate",  # Hashrate (derzeit nicht verwendet)
 ]
 # Rohdaten werden über die ganze verfügbare Historie geladen, die Stichprobe wählt 02_build_panel.
 DOWNLOAD_START = pd.Timestamp("2009-01-03")

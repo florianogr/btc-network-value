@@ -10,7 +10,10 @@ from nvm import config, data, econometrics, metrics, plotting
 
 
 def result_row(panel: pd.DataFrame, col: str) -> dict:
-    """Fit, Kointegration, Richtung und Prognose einer Reihe, dazu die Einordnung (T6)."""
+    """Fit, Kointegration und Prognose einer Reihe, dazu die Einordnung (T6).
+
+    Die Richtung steckt in „Tracks“, Einzelheiten stehen in dynamics.tex.
+    """
     ln_mc, ln_fv = np.log(panel["CapMrktCurUSD"]), np.log(panel[col])
     fit = metrics.fit_statistics(panel["CapMrktCurUSD"], panel[col])
     row = {
@@ -18,8 +21,7 @@ def result_row(panel: pd.DataFrame, col: str) -> dict:
         ("Fit (R²)", "Changes"): f"{fit['r2_change']:.2f}",
     }
     names = [
-        ("Cointegration", "passed (AIC)"),
-        ("Direction", "(AIC)"),
+        ("Cointegration", "tests passed"),
         ("Forecast vs. momentum", "R² (%)"),
         ("Forecast vs. momentum", "p"),
         ("Criteria", "Explains"),
@@ -60,7 +62,6 @@ def result_row(panel: pd.DataFrame, col: str) -> dict:
     )
     values = [
         f"{cointegration['n_passed']}/{len(cointegration['passed'])}",
-        direction,
         f"{100 * momentum['r2']:z.1f}",
         plotting.format_p(momentum["p"]),
         *("yes" if met else "no" for met in criteria.values()),
@@ -73,7 +74,7 @@ def main() -> None:
     rows = {name: result_row(panel, col) for col, name in config.RESULT_SERIES.items()}
     df = pd.DataFrame.from_dict(rows, orient="index")
     df.columns = pd.MultiIndex.from_tuples(df.columns)
-    plotting.save_table(df, "results", column_format="lrrrlrrlll", multicolumn_format="c")
+    plotting.save_table(df, "results", column_format="lrrrrrlll", multicolumn_format="c")
 
 
 if __name__ == "__main__":

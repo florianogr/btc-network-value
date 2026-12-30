@@ -30,24 +30,32 @@ des Datenstands und ist nicht Teil von `run_all.py`.
 ```
 data/raw/<datum>/        eingefrorener Datenstand, nie bearbeiten (Herkunft in SOURCES.md)
 data/processed/          panel_daily, panel_monthly, panel_s2f (.parquet, wird erzeugt)
-src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum, Methoden (METHODS)
+src/nvm/config.py        Zeiträume, Halving-Daten, Snapshot-Datum, Methoden (METHODS)
 src/nvm/data.py          Download + Laden
 src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values, Vergleichsreihen, Momentum, Fit
 src/nvm/econometrics.py  Einheitswurzeln, Kointegration, Granger (Toda-Yamamoto), VECM, Bounds-Test, Prognosen,
                          S2F-Schätzung und Bruchtest
+src/nvm/simulation.py    künstliche Reihen für ln MC, gemeinsam für beide Kontrollrechnungen
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
 scripts/                 01_download, 02_build_panel,
-                         03_long_run (Fit, Einheitswurzeln, Kointegration),
+                         03_long_run (Fit, Einheitswurzeln, Kointegration mit Kontrollrechnung, Robustheit Metcalfe),
                          04_prediction (Prognosen, OOS-R², Clark-West, Kontrollrechnung),
                          05_s2f (Nachbau, Placebo, Strukturbruch), 06_figures (Marktwert und Fair Values),
                          07_dynamics (wer folgt wem: Granger, VECM, Bounds-Test),
-                         08_results (Ergebnistabelle für Abschnitt 3.1), run_all
+                         08_results (Ergebnistabelle für Abschnitt 3.1), run_all,
+                         Daten_Test (zeigt die Panels im Browser, nur zum Anschauen, nicht in run_all)
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
 tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-, Kointegrations- und Granger-Tests, Prognosen, Ergebnistabelle, Ausgaben
-checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
+checks/                  Daten zum Nachrechnen in Excel (wird erzeugt, Semikolon und Dezimalkomma):
+                         nvt_2020-12-31.csv, panel_monthly.csv (MC, Fair Values und Vergleichsreihen, 177 Monate)
 notes/                   Ergebnisnotizen auf Englisch, eine je Arbeitsschritt
 output/                  figures/ und tables/ für Overleaf
 ```
+
+Tabellen zur Absicherung in `output/tables/`:
+
+- `cointegration_false_alarms.tex`: Wie oft besteht ein Fair Value ohne Bezug zur MC Kriterium 2 (F31)?
+- `metcalfe_robustness.tex`: Metcalfe mit Tageswerten der Adressen und mit geschätztem Exponenten (F18, F32)
 
 ## Regeln
 
@@ -60,7 +68,7 @@ output/                  figures/ und tables/ für Overleaf
   ```
 
   Nur für Stock-to-Flow gibt es zusätzlich `data.load_panel("s2f")`: 195 Monate ab Juli 2010.
-- **Konstanten nur in `src/nvm/config.py`.** Stichprobe, OOS-Start, Halvings, ETF-Start.
+- **Konstanten nur in `src/nvm/config.py`.** Stichprobe, OOS-Start, Halvings.
 - **Notebooks zum Ausprobieren, Skripte für Ergebnisse.** Was in die Arbeit kommt, erzeugt `run_all.py`.
 - **Direkt auf `main`.** Vor jedem Commit müssen ruff, pytest und `run_all.py` fehlerfrei laufen.
 - **Output im Paper-Format.** Abbildungen über `plotting.save_figure()`, Tabellen über

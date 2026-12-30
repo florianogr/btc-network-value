@@ -121,7 +121,7 @@ def figure(panel: pd.DataFrame):
         zorder=1.8,
         label="Fair value (ln days)",
     )
-    plotting.mark_events(ax, etf=False, halving_label="Halving")
+    plotting.mark_events(ax, halving_label="Halving")
     plotting.mark_fit_end(ax, config.S2F_FIT_END)
     ax.set_yscale("log")
     ax.yaxis.set_major_formatter("{x:,g}")

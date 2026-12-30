@@ -2,9 +2,10 @@
 
 import itertools
 
+import pandas as pd
 import pytest
 
-from nvm import config, econometrics
+from nvm import config, data, econometrics
 
 DIRECTIONS = ["metric follows MC", "MC follows metric", "both", "none"]
 
@@ -36,17 +37,27 @@ def test_results_match_single_tables():
     results, fit, cointegration, dynamics, prediction = (
         read_table(name) for name in ("results", "fit", "cointegration", "dynamics", "prediction")
     )
-    names = list(config.RESULT_SERIES.values())
-    assert [name for name in results if name] == names
-    for name in names:
-        r2, r2_change, tests, direction, oos, p, explains, tracks, predicts = results[name]
+    assert [name for name in results if name] == list(config.RESULT_SERIES.values())
+    for col, short_name in config.RESULT_SERIES.items():
+        name = (config.METHODS | config.COMPARISONS)[col]  # Name in den Einzeltabellen
+        r2, r2_change, tests, oos, p, explains, tracks, predicts = results[short_name]
         assert [r2, r2_change] == [fit[name][0], fit[name][2]]
         if name == "Stock-to-Flow":
-            assert {tests, direction, oos, p, explains, tracks, predicts} == {"--"}
+            assert {tests, oos, p, explains, tracks, predicts} == {"--"}
             continue
         assert tests == f"{cointegration[name][-2]}/3"
-        assert direction == dynamics[name][-2]
         assert [oos, p] == prediction[name][2:4]
         assert explains == ("yes" if int(tests[0]) >= config.MIN_TESTS_PASSED else "no")
-        assert tracks == ("yes" if direction == "metric follows MC" else "no")
+        assert tracks == ("yes" if dynamics[name][-2] == "metric follows MC" else "no")
         assert predicts == prediction[name][-1]
+
+
+def test_excel_file_matches_panel():
+    """checks/panel_monthly.csv: Spalten in fester Reihenfolge, deutsches Zahlenformat."""
+    csv = pd.read_csv(
+        config.CHECKS_DIR / "panel_monthly.csv", sep=";", decimal=",", index_col="date"
+    )
+    assert list(csv) == ["CapMrktCurUSD", *config.METHODS, *config.COMPARISONS]
+    assert len(csv) == 177
+    panel = data.load_panel("monthly")[list(csv)]
+    assert csv.to_numpy() == pytest.approx(panel.to_numpy(), rel=1e-12)

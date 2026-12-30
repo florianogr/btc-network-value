@@ -7,7 +7,7 @@ output/figures/forecast_errors.pdf (F13).
 import numpy as np
 import pandas as pd
 
-from nvm import config, data, econometrics, plotting
+from nvm import config, data, econometrics, plotting, simulation
 
 
 def load_series() -> tuple[pd.Series, pd.DataFrame, dict[str, pd.DataFrame]]:
@@ -89,20 +89,9 @@ def forecast_errors(ln_mc: pd.Series, series: pd.DataFrame, benchmarks: dict[str
 def false_alarms(simulations: int, metrics: list[str], horizons: tuple[int, ...]) -> pd.DataFrame:
     """Anteil künstlicher Reihen in %, in denen eine Kennzahl ohne Bezug zur MC besteht (F29)."""
     panel = data.load_panel("monthly")
-    # Das Momentum für 2012 braucht die Monatswerte von 2011, sie stehen im S2F-Panel
-    lead = pd.date_range(end=panel.index[0], periods=config.MOMENTUM_MONTHS + 1, freq="ME")
-    ln_mc = np.log(data.load_panel("s2f")["CapMrktCurUSD"].loc[lead[0] :])
-    clock = np.log((ln_mc.index - config.GENESIS_DATE).days.to_series(index=ln_mc.index))
     start = panel.index.get_loc(econometrics.first_origin(panel.index, config.OOS_START))
-    growth = econometrics.growth_paths(
-        ln_mc.loc[lead[-2] :],
-        clock.loc[lead[-2] :],
-    )
     rows = {}
-    for variant in growth:
-        paths = econometrics.simulate_ln_mc(
-            ln_mc, growth[variant], simulations, config.FALSE_ALARM_SEED
-        )
+    for variant, paths in simulation.artificial_ln_mc(simulations).items():
         for col in metrics:
             rows[variant.capitalize(), config.METHODS[col]] = {
                 f"{h} month{'s' if h > 1 else ''}": 100

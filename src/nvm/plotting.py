@@ -31,19 +31,14 @@ def set_style() -> None:
     )
 
 
-def mark_events(
-    ax, halvings: bool = True, etf: bool = True, halving_label: str | None = None
-) -> None:
-    """Zeichnet Halvings und ETF-Start als senkrechte Linien ein.
+def mark_events(ax, halving_label: str | None = None) -> None:
+    """Zeichnet die Halvings als senkrechte Linien ein.
 
     Mit `halving_label` erscheinen die Halvings einmal in der Legende.
     """
-    if halvings:
-        for i, d in enumerate(config.HALVINGS):
-            label = halving_label if i == 0 else None
-            ax.axvline(d, color="#777777", linewidth=0.6, linestyle=":", label=label)
-    if etf:
-        ax.axvline(config.ETF_START, color="#000000", linewidth=0.6, linestyle="--")
+    for i, d in enumerate(config.HALVINGS):
+        label = halving_label if i == 0 else None
+        ax.axvline(d, color="#777777", linewidth=0.6, linestyle=":", label=label)
 
 
 def mark_fit_end(ax, date: pd.Timestamp) -> None:

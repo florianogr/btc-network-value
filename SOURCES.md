@@ -38,7 +38,7 @@ Die Uhrzeiten sind die Zeitstempel der gespeicherten Dateien.
 | `AdrActCnt` | aktive Adressen pro Tag | Metcalfe | 03.01.2009 |
 | `SplyCur` | umlaufende Menge in BTC | Stock-to-Flow (Bestand) | 03.01.2009 |
 | `IssTotNtv` | neu geschürfte BTC pro Tag | Stock-to-Flow (Zufluss) | 09.01.2009 |
-| `TxCnt` | Anzahl Transaktionen pro Tag | Robustheit, Manipulierbarkeit | 03.01.2009 |
+| `TxCnt` | Anzahl Transaktionen pro Tag | derzeit nicht verwendet | 03.01.2009 |
 | `HashRate` | Hashrate | derzeit nicht verwendet | 09.01.2009 |
 
 Alle Metriken enden am 02.11.2026. Die mitgelieferten Spalten `SplyCur-status` und
@@ -73,9 +73,6 @@ nicht von uns berechnet.
 - **Bitcoin-Halvings** bei den Blockhöhen 210.000, 420.000, 630.000 und 840.000: 28.11.2012,
   09.07.2016, 11.05.2020 und 20.04.2024. Nachprüfbar über einen Block-Explorer, z. B.
   <https://www.blockchain.com/explorer>.
-- **Start der US-Spot-Bitcoin-ETFs:** 11.01.2024. Das ist der erste Handelstag nach der Genehmigung
-  durch die SEC am 10.01.2024 (<https://www.sec.gov/>). Das Datum dient nur als Bruchdatum, die
-  ETF-Flüsse selbst werden nicht verwendet.
 
 ## Stichprobe und Vorlauf
 
@@ -140,6 +137,8 @@ Ausnahme: `fv_s2f` gibt es nur monatlich, in `panel_s2f` und im Monatspanel.
 - **Kontrolle:** `checks/nvt_2020-12-31.csv` enthält Marktkapitalisierung und Transaktionsvolumen der
   90 Tage bis einschließlich 31.12.2020, um das NVT Signal von Hand nachzurechnen. Die Datei
   erzeugt `02_build_panel.py`.
+- **Nachrechnen in Excel:** `checks/panel_monthly.csv` enthält die 177 Monatswerte von MC, Fair Values und
+  Vergleichsreihen. Beide Dateien in `checks/` haben Semikolon als Trennzeichen und Komma als Dezimalzeichen.
 
 ## Vergleichsreihen
 
@@ -173,6 +172,31 @@ Umsetzung in `scripts/03_long_run.py`, 177 Monatswerte. Lags nach AIC, höchsten
 - **Regel (F5, F23):** Kriterium 2 ist erfüllt, wenn mindestens zwei der drei Tests auf dem 5-%-Niveau
   bestanden sind (F5). Ein Test zählt nur bei positivem Zusammenhang, Johansen nur bei genau einer
   Beziehung (F23).
+
+### Kontrollrechnung (F31), `cointegration_false_alarms.tex`
+
+Wie oft besteht ein Fair Value Kriterium 2, obwohl er keinen Bezug zur MC hat? Die üblichen Grenzwerte setzen eine
+gleichmäßige Schwankung voraus, Bitcoin schwankte früher aber viel stärker als heute.
+
+- **Künstliche MC:** dieselben 1.000 Reihen je Wachstumsvariante wie bei den Prognosen (F29, Abschnitt „Prognosen“),
+  erzeugt in `simulation.artificial_ln_mc`. Hier zählen nur die 177 Monate ab 01/2012.
+- **Reihen:** unverändertes ln FV von NVT, Velocity, Metcalfe, MVRV und Placebo.
+- **Anteil bestanden:** `econometrics.cointegration_tests` mit AIC und mit BIC, Regel nach F5 und F23.
+- **Simulierte p-Werte:** p = (1 + Zahl der künstlichen Reihen mit mindestens so extremem Testwert) / 1.001. Extrem heißt
+  beim Trace-Test (r = 0) mindestens so groß, beim t-Wert von Engle-Granger und ADF höchstens so groß. Die p-Werte
+  vergleichen nur den Testwert. Vorzeichen und Zahl der Beziehungen (F23) prüfen sie nicht.
+  In der Tabelle steht EG für Engle-Granger.
+- **Rechenzeit:** rund 20 Sekunden, verteilt auf mehrere Prozesse (`config.WORKERS`). Deren Zahl ändert die Ergebnisse nicht.
+
+### Robustheit von Metcalfe (K4, F18, F32), `metcalfe_robustness.tex`
+
+- **Varianten:** 30-Tage-Mittel der Adressen mit Exponent 2 (Hauptvariante), Tageswert mit Exponent 2 (`metcalfe_daily`,
+  skaliert wie in F3) und 30-Tage-Mittel mit geschätztem Exponenten.
+- **Schätzung (F32):** OLS von ln MC auf Konstante und ln n, 177 Monate, Newey-West mit 12 Lags
+  (`econometrics.fit_metcalfe`).
+- **Engle-Granger:** p-Wert mit Lags nach AIC. Der Test schätzt die Steigung selbst, deshalb hängt er nicht vom Exponenten ab.
+- **Bestandene Tests:** beim geschätzten Exponenten „--“, weil der ADF-Test auf ln(MC / FV) nur für einen festen
+  Exponenten gilt.
 
 ## Wer folgt wem
 
@@ -228,6 +252,7 @@ ln MC, `config.FALSE_ALARM_SEED` als fester Seed.
 ## Ergebnistabelle
 
 Umsetzung in `scripts/08_results.py`, Ausgabe `results.tex` (F13, T6, F30). Zeilen: fünf Methoden und das Placebo.
+Die Richtung aus dem Granger-Test steht nur in `dynamics.tex`.
 
 | Spalte | Bedingung für „yes“ |
 |---|---|
@@ -257,8 +282,7 @@ Umsetzung in `scripts/05_s2f.py` und `econometrics.py`, Einstellungen in `config
 - **Realized Cap und Transaktionsvolumen:** `CapRealUSD` und `TxTfrValAdjUSD` sind in der Coin
   Metrics Community API nicht frei verfügbar. Realized Cap wird deshalb als
   `CapMrktCurUSD / CapMVRVCur` berechnet (`nvm.metrics.realized_cap`). Das Volumen für NVT kommt
-  von blockchain.com und ist eine Schätzung. Bessere Alternativen wären Coin Metrics Pro
-  (Uni-Zugang?) oder eine eigene Dune-Abfrage.
+  von blockchain.com und ist eine Schätzung.
 - **Lücken bei blockchain.com:** Zwischen 28.08.2010 und 28.10.2026 fehlen rund 20 Tage. Im
   Analysezeitraum sind es 8 einzelne Tage: 11.12.2021, 21.12.2021, 24.12.2021, 14.07.2023,
   14.11.2023, 30.06.2024, 18.11.2024 und 24.06.2025. Die Rohdaten werden nicht aufgefüllt.

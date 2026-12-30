@@ -1,17 +1,17 @@
-# Do network value models explain Bitcoin's market value?
+# Do on-chain metrics explain or predict the Bitcoin price, or do they mostly follow it?
 
-**Answer.** Not convincingly. Velocity and MVRV share a long-run relationship with market capitalisation (MC), but they follow MC rather than lead it, and no method predicts MC one month ahead. A placebo without any network data reaches the same result. The models describe the market value well, but we find no evidence that they capture a fundamental value behind it.
+**Answer.** They mostly follow it. NVT, Velocity and MVRV follow market capitalisation (MC); for Metcalfe the test shows no direction. No method predicts MC one month ahead. What looks like explanation is also achieved by a placebo without any network data. We use MC instead of the price because MC is price times supply, and supply changes only slowly and on a fixed schedule.
 
-| | R² levels | R² changes | Cointegration tests passed | Direction | Explains | Tracks | Predicts |
-|---|---|---|---|---|---|---|---|
-| NVT | 0.96 | 0.12 | 0/3 | metric follows MC | no | yes | no |
-| Velocity | 0.96 | 0.18 | 2/3 | metric follows MC | yes | yes | no |
-| Metcalfe | 0.76 | 0.09 | 0/3 | none | no | no | no |
-| MVRV | 0.95 | 0.48 | 2/3 | metric follows MC | yes | yes | no |
-| Stock-to-flow | 0.83 | -2.24 | – | – | – | – | – |
-| Placebo | 0.97 | 0.11 | 2/3 | metric follows MC | yes | yes | no |
+| | R² levels | R² changes | Cointegration tests passed | Explains | Tracks | Predicts |
+|---|---|---|---|---|---|---|
+| NVT | 0.96 | 0.12 | 0/3 | no | yes | no |
+| Velocity | 0.96 | 0.18 | 2/3 | yes | yes | no |
+| Metcalfe | 0.76 | 0.09 | 0/3 | no | no | no |
+| MVRV | 0.95 | 0.48 | 2/3 | yes | yes | no |
+| Stock-to-flow | 0.83 | -2.24 | – | – | – | – |
+| Placebo | 0.97 | 0.11 | 2/3 | yes | yes | no |
 
-**Explains.** A method explains MC in our sense if at least two of three cointegration tests find a positive long-run relationship. Velocity and MVRV do; NVT and Metcalfe pass no test. A high R² in levels is not enough: NVT reaches 0.96 without passing. The label describes a statistical relationship, not a cause.
+**Explains.** A method explains MC in our sense if at least two of three cointegration tests find a positive long-run relationship. Velocity and MVRV do; NVT and Metcalfe pass no test. A high R² in levels is not enough: NVT reaches 0.96 without passing. The label describes a statistical relationship, not a cause. It is also weak evidence: with AIC, artificial MC series unrelated to the metric earn it in 10 to 15% of cases for Velocity and 16 to 20% for MVRV. Compared with these series, at most one of the three tests stays significant for each method (`05_fit_cointegration.md`).
 
 **Tracks.** A method tracks MC if past MC helps to predict the metric but not the other way round. This holds for NVT, Velocity and MVRV. For Metcalfe the test finds no direction.
 

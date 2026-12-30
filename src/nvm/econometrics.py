@@ -101,6 +101,33 @@ def cointegration_tests(
     }
 
 
+def simulated_cointegration(
+    paths: np.ndarray, ln_fv: np.ndarray, max_lags: int, criterion: str, significance: float
+) -> pd.DataFrame:
+    """Kointegrationstests für künstliche ln MC, eine Zeile je Reihe in `paths` (F31).
+
+    `ln_fv` bleibt unverändert. Spalten: Testwerte trace0, eg und adf, dazu n_passed.
+    """
+    results = [
+        cointegration_tests(path, ln_fv, max_lags, criterion, significance) for path in paths
+    ]
+    return pd.DataFrame(results)[["trace0", "eg", "adf", "n_passed"]]
+
+
+def simulated_p_values(real: dict, simulated: pd.DataFrame) -> dict[str, float]:
+    """Simulierte p-Werte der echten Testwerte (F31).
+
+    p = (1 + Zahl der künstlichen Reihen mit mindestens so extremem Wert) / (1 + Zahl der Reihen).
+    Extrem heißt beim Trace-Test mindestens so groß, bei Engle-Granger und ADF höchstens so groß.
+    """
+    extreme = {
+        "trace0": simulated["trace0"] >= real["trace0"],
+        "eg": simulated["eg"] <= real["eg"],
+        "adf": simulated["adf"] <= real["adf"],
+    }
+    return {test: (1 + int(hit.sum())) / (1 + len(simulated)) for test, hit in extreme.items()}
+
+
 def fit_log_mc(market_cap: pd.Series, x: pd.Series, end: pd.Timestamp, hac_lags: int):
     """OLS ln(MC) = a + b x mit Newey-West-Standardfehlern, Monate bis einschließlich `end`."""
     df = pd.DataFrame({"mc": market_cap, "x": x}).loc[:end]
@@ -114,6 +141,11 @@ def fit_s2f(market_cap: pd.Series, sf: pd.Series, end: pd.Timestamp, hac_lags: i
     Nutzt nur Monate bis einschließlich `end`. Parameter im Ergebnis: "a" und "b".
     """
     return fit_log_mc(market_cap, np.log(sf), end, hac_lags)
+
+
+def fit_metcalfe(market_cap: pd.Series, addresses: pd.Series, hac_lags: int):
+    """OLS ln(MC) = a + b ln(n) über alle Monate, b ist der geschätzte Exponent (F32)."""
+    return fit_log_mc(market_cap, np.log(addresses), market_cap.index[-1], hac_lags)
 
 
 def fit_quality(
@@ -418,7 +450,7 @@ def prediction_passed(comparisons: list[dict], significance: float = 0.05) -> bo
 
 
 def growth_paths(ln_mc: pd.Series, clock: pd.Series) -> pd.DataFrame:
-    """Erwartetes Wachstum von ln MC je Monat für die Kontrollrechnung (F29).
+    """Erwartetes Wachstum von ln MC je Monat für die Kontrollrechnungen (F29, F31).
 
     constant: Mittelwert von Δln MC. slowing: Regression von Δln MC auf Konstante und Δclock,
     `clock` ist ln(Tage seit dem ersten Block).
@@ -429,7 +461,7 @@ def growth_paths(ln_mc: pd.Series, clock: pd.Series) -> pd.DataFrame:
 
 
 def simulate_ln_mc(ln_mc: pd.Series, growth: pd.Series, simulations: int, seed: int) -> np.ndarray:
-    """Künstliche Reihen für ln MC, eine je Zeile, Spalten wie `ln_mc` (F29).
+    """Künstliche Reihen für ln MC, eine je Zeile, Spalten wie `ln_mc` (F29, F31).
 
     Δln MC = Wachstum + Abweichung, die Abweichung aus den Daten bekommt in jedem Monat ein
     zufälliges Vorzeichen. Werte vor dem ersten Monat in `growth` bleiben wie in den Daten.

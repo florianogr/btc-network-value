@@ -1,4 +1,4 @@
-"""Tests für Fit und Kointegration (T1, T2, F23)."""
+"""Tests für Fit und Kointegration (T1, T2, F23, F31, F32)."""
 
 import numpy as np
 import pandas as pd
@@ -12,8 +12,8 @@ MONTHS = pd.date_range(config.SAMPLE_START, config.SAMPLE_END, freq="ME", name="
 PAIRS = 40  # ein einzelnes Paar kann zufällig falsch ausfallen, deshalb Quoten über viele Paare
 
 
-def random_walk(seed: int) -> pd.Series:
-    steps = np.random.default_rng(seed).normal(0.02, 0.2, len(MONTHS))
+def random_walk(seed: int, volatility: float | np.ndarray = 0.2) -> pd.Series:
+    steps = np.random.default_rng(seed).normal(0.02, volatility, len(MONTHS))
     return pd.Series(np.cumsum(steps), index=MONTHS)
 
 
@@ -23,13 +23,13 @@ def noise(seed: int) -> pd.Series:
     return pd.Series(econometrics.simulate_ar1(0.5, 0.2, len(MONTHS), 1, rng)[0], index=MONTHS)
 
 
-def results(make_pair, criterion: str) -> list[dict]:
-    """Testergebnisse für PAIRS Paare (ln MC, ln FV) mit festen, verschiedenen Seeds."""
+def results(make_pair, criterion: str, pairs: int = PAIRS) -> list[dict]:
+    """Testergebnisse für `pairs` Paare (ln MC, ln FV) mit festen, verschiedenen Seeds."""
     return [
         econometrics.cointegration_tests(
             *make_pair(3 * i), config.MAX_LAGS, criterion, config.SIGNIFICANCE
         )
-        for i in range(PAIRS)
+        for i in range(pairs)
     ]
 
 
@@ -58,6 +58,43 @@ def test_negative_relation_fails(criterion):
     assert np.median([r["beta"] for r in res]) == pytest.approx(-1.0, abs=0.05)
     assert not any(r["passed"]["johansen"] or r["passed"]["engle_granger"] for r in res)
     assert pass_rate(res) == 0
+
+
+@pytest.mark.parametrize("criterion", ["aic", "bic"])
+def test_falling_volatility_causes_false_alarms(criterion):
+    """Unabhängige Random Walks, die früher stärker schwankten, bestehen deutlich öfter (F31)."""
+    falling = np.where(np.arange(len(MONTHS)) < len(MONTHS) // 5, 0.4, 0.15)
+    rate = {
+        name: pass_rate(
+            results(
+                lambda s, vol=volatility: (random_walk(s, vol), random_walk(s + 2, vol)),
+                criterion,
+                pairs=200,
+            )
+        )
+        for name, volatility in {"even": 0.2, "falling": falling}.items()
+    }
+    assert rate["falling"] >= 0.12
+    assert rate["falling"] >= 2 * rate["even"]
+
+
+def test_simulated_p_values():
+    """Trace: große Werte sind extrem. Engle-Granger und ADF: kleine. Gleichstand zählt mit."""
+    simulated = pd.DataFrame({"trace0": [1, 2, 3, 4], "eg": [-4, -3, -2, -1], "adf": [0, 0, 0, 0]})
+    real = {"trace0": 3, "eg": -3.5, "adf": -1}
+    assert econometrics.simulated_p_values(real, simulated) == {
+        "trace0": 3 / 5,
+        "eg": 2 / 5,
+        "adf": 1 / 5,
+    }
+
+
+def test_metcalfe_exponent():
+    """MC = c · n^1,5 ergibt den Exponenten 1,5 (F32)."""
+    addresses = np.exp(random_walk(1))
+    res = econometrics.fit_metcalfe(0.3 * addresses**1.5, addresses, config.METCALFE_HAC_LAGS)
+    assert res.params["b"] == pytest.approx(1.5)
+    assert np.exp(res.params["a"]) == pytest.approx(0.3)
 
 
 def test_r2_is_one_for_perfect_fair_value():
