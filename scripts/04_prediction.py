@@ -1,24 +1,115 @@
-"""Prognosekraft des NVT (Out-of-sample-R² ab OOS_START).
+"""Kriterium 3, zweiter Teil: Sagen die Kennzahlen den Marktwert voraus (T4)?
 
-Ausgaben: output/figures/nvt.pdf, ...
+Ausgaben: output/tables/prediction.tex, prediction_horizons.tex und
+output/figures/forecast_errors.pdf (F13).
 """
 
-import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from nvm import config, data, plotting
+from nvm import config, data, econometrics, plotting
+
+
+def load_series() -> tuple[pd.Series, pd.DataFrame, dict[str, pd.DataFrame]]:
+    """ln MC, die Regressoren je Reihe und die Vergleichsmodelle (F28, F29)."""
+    panel = data.load_panel("monthly")
+    ln_mc = np.log(panel["CapMrktCurUSD"])
+    clock = np.log((panel.index - config.GENESIS_DATE).days.to_series(index=panel.index))
+    series = {name: ln_mc - np.log(panel[col]) for col, name in config.TEST_SERIES.items()}
+    series |= {config.CLOCK: clock, "ln MC": ln_mc}
+    benchmarks = {
+        "Historical mean": pd.DataFrame(index=panel.index),
+        "Momentum": panel[["momentum"]],
+        "Clock": clock.to_frame("clock"),
+    }
+    return ln_mc, pd.DataFrame(series), benchmarks
+
+
+def first_origin(index: pd.DatetimeIndex) -> pd.Timestamp:
+    """Letztes Monatsende vor der Out-of-sample-Phase, dort entsteht die erste Prognose."""
+    return index[index < config.OOS_START][-1]
+
+
+def prediction_rows(
+    ln_mc: pd.Series, series: pd.DataFrame, benchmarks: dict[str, pd.DataFrame], horizon: int
+) -> dict[str, dict]:
+    """OOS-R² und p-Wert je Vergleich, dazu das Ergebnis aus den ersten beiden Vergleichen."""
+    rows = {}
+    for name in series:
+        row, criterion = {}, []
+        for label, benchmark in benchmarks.items():
+            if name == config.CLOCK and label == "Clock":
+                row |= {(label, "R² (%)"): "--", (label, "p"): "--"}
+                continue
+            res = econometrics.compare_forecasts(
+                ln_mc, benchmark, series[name], horizon, first_origin(ln_mc.index)
+            )
+            row[label, "R² (%)"] = f"{100 * res['r2']:z.1f}"
+            row[label, "p"] = plotting.format_p(res["p"])
+            if label != "Clock":
+                criterion.append(res)
+        passed = econometrics.prediction_passed(criterion, config.SIGNIFICANCE)
+        row["Criterion", "met"] = "yes" if passed else "no"
+        rows[name] = row
+    return rows
+
+
+def to_table(rows: dict) -> pd.DataFrame:
+    df = pd.DataFrame.from_dict(rows, orient="index")
+    df.columns = pd.MultiIndex.from_tuples(df.columns)
+    return df
+
+
+def forecast_errors(ln_mc: pd.Series, series: pd.DataFrame, benchmarks: dict[str, pd.DataFrame]):
+    """Kumulierte Fehler² des historischen Mittelwerts minus Fehler² des Modells (F13)."""
+
+    def cumulative(name: str) -> pd.Series:
+        errors = econometrics.compare_forecasts(
+            ln_mc,
+            benchmarks["Historical mean"],
+            series[name],
+            config.FORECAST_HORIZONS[0],
+            first_origin(ln_mc.index),
+        )["errors"]
+        return (errors["without"] ** 2 - errors["with"] ** 2).cumsum()
+
+    methods = [config.METHODS[col] for col in config.COINTEGRATION_METHODS]
+    clock = cumulative(config.CLOCK)
+    fig, axes = plotting.panel_grid(methods, year_step=2)
+    for ax, name in zip(axes, methods, strict=True):
+        ax.axhline(0, color="black", linewidth=0.8, linestyle=":", label="Zero: equal errors")
+        ax.plot(clock.index, clock, "--", color="#777777", linewidth=1.0, label="Clock")
+        line = cumulative(name)
+        ax.plot(line.index, line, "-", color="black", linewidth=1.3, label="Metric")
+    axes[0].set_xlim(clock.index[0], clock.index[-1])
+    fig.supylabel("Cumulative gain over historical mean", fontsize=10)
+    plotting.shared_legend(fig, axes)
+    return fig
 
 
 def main() -> None:
-    panel = data.load_panel("daily")
+    ln_mc, series, benchmarks = load_series()
+    main_horizon, *long_horizons = config.FORECAST_HORIZONS
+    plotting.save_table(
+        to_table(prediction_rows(ln_mc, series, benchmarks, main_horizon)),
+        "prediction",
+        column_format="lrrrrrrl",
+        multicolumn_format="c",
+    )
 
-    fig, ax = plt.subplots()
-    ax.plot(panel.index, panel["nvt"], label="NVT Signal (90 days)")
-    ax.axvline(config.OOS_START, color="black", linewidth=0.8)
-    plotting.mark_events(ax)
-    ax.set_yscale("log")
-    ax.legend()
-    plotting.save_figure(fig, "nvt")
-    # TODO: Renditen bilden, rollierende Prognosen, oos_r2
+    methods = [config.METHODS[col] for col in config.COINTEGRATION_METHODS]
+    grouped = {}
+    for horizon in long_horizons:
+        rows = prediction_rows(ln_mc, series[[*methods, config.CLOCK]], benchmarks, horizon)
+        grouped |= {(f"{horizon} months", name): row for name, row in rows.items()}
+    plotting.save_table(
+        to_table(grouped),
+        "prediction_horizons",
+        column_format="llrrrrrrl",
+        multicolumn_format="c",
+        multirow=False,
+    )
+    plotting.save_figure(forecast_errors(ln_mc, series, benchmarks), "forecast_errors")
 
 
 if __name__ == "__main__":

@@ -32,16 +32,17 @@ data/raw/<datum>/        eingefrorener Datenstand, nie bearbeiten (Herkunft in S
 data/processed/          panel_daily, panel_monthly, panel_s2f (.parquet, wird erzeugt)
 src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum, Methoden (METHODS)
 src/nvm/data.py          Download + Laden
-src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values, Vergleichsreihen, Fit
-src/nvm/econometrics.py  Einheitswurzeln, Kointegration, Granger (Toda-Yamamoto), VECM, Bounds-Test, OOS-R²,
+src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values, Vergleichsreihen, Momentum, Fit
+src/nvm/econometrics.py  Einheitswurzeln, Kointegration, Granger (Toda-Yamamoto), VECM, Bounds-Test, Prognosen,
                          S2F-Schätzung und Bruchtest
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
 scripts/                 01_download, 02_build_panel,
-                         03_long_run (Fit, Einheitswurzeln, Kointegration), 04_prediction,
+                         03_long_run (Fit, Einheitswurzeln, Kointegration),
+                         04_prediction (Prognosen, OOS-R², Clark-West),
                          05_s2f (Nachbau, Placebo, Strukturbruch), 06_figures (Marktwert und Fair Values),
                          07_dynamics (wer folgt wem: Granger, VECM, Bounds-Test), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
-tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-, Kointegrations- und Granger-Tests, Ausgaben
+tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-, Kointegrations- und Granger-Tests, Prognosen, Ausgaben
 checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
 notes/                   Ergebnisnotizen auf Englisch, eine je Arbeitsschritt
 output/                  figures/ und tables/ für Overleaf
@@ -88,16 +89,14 @@ Dateien aus `output/figures/` und `output/tables/` hochladen, sobald Ergebnisse 
 Die Dateinamen bleiben stabil, bei Änderungen also nur ersetzen.
 
 ```latex
-\includegraphics{figures/nvt.pdf}
-\input{tables/bounds.tex}
+\usepackage{adjustbox}   % in der Präambel
+
+\includegraphics{figures/forecast_errors.pdf}
+
+\begin{adjustbox}{max width=\textwidth}\small\input{tables/prediction.tex}\end{adjustbox}
 ```
 
-`cointegration.tex` und `dynamics.tex` sind breit und passen nur mit kleiner Schrift und engeren Spalten
-auf die Seite, für `vecm.tex` genügt `\small`:
-
-```latex
-{\footnotesize\setlength{\tabcolsep}{3pt}\input{tables/cointegration.tex}}
-```
+Jede Tabelle so einbinden. `adjustbox` verkleinert nur Tabellen, die breiter als der Text sind.
 
 ## Termine
 

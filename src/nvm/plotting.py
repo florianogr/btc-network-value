@@ -66,7 +66,7 @@ def shared_legend(fig, axes, ncols: int = 3) -> None:
     fig.legend(entries.values(), entries.keys(), loc="outside lower center", ncols=ncols)
 
 
-def panel_grid(titles: list[str], ncols: int = 2):
+def panel_grid(titles: list[str], ncols: int = 2, year_step: int = 4):
     """Kleine Diagramme mit gemeinsamen Achsen, eines je Titel. Gibt Figure und Achsen zurück.
 
     Bei ungerader Anzahl bleibt das letzte Feld leer, das Diagramm darüber zeigt dann die Jahre.
@@ -87,7 +87,7 @@ def panel_grid(titles: list[str], ncols: int = 2):
     axes = axes[: len(titles)]
     for i, (ax, title) in enumerate(zip(axes, titles, strict=True)):
         ax.set_title(title, fontsize=10)
-        ax.xaxis.set_major_locator(mdates.YearLocator(4))
+        ax.xaxis.set_major_locator(mdates.YearLocator(year_step))
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
         ax.tick_params(labelbottom=i + ncols >= len(titles))
     return fig, axes

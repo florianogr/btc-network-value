@@ -88,6 +88,7 @@ nicht von uns berechnet.
   - Metcalfe: die letzten 29 Tage von 2011
   - NVT Signal: die letzten 89 Tage von 2011
   - Velocity, Stock-to-Flow (`sf`) und Placebo: das ganze Jahr 2011
+  - Momentum: die zwölf Monatswerte von 2011
 - **Stock-to-Flow (F11):** Die Schätzung braucht Werte ab Juli 2010, dem ersten Monat mit Preisdaten.
   Sie stehen in einem eigenen Panel `panel_s2f` mit 195 Monatswerten von 07/2010 bis 09/2026.
 - **Panel:** `scripts/02_build_panel.py` berechnet die Kennzahlen auf der ganzen Historie und
@@ -104,6 +105,7 @@ nicht von uns berechnet.
 | `sf` | `SplyCur / (SplyCur − SplyCur vor 365 Tagen)` | `metrics.stock_to_flow`, für den Robustheitstest |
 | `sf_planb` | (`SplyCur` am Monatsende − 1.000.000) / (Summe von `IssTotNtv` im Monat × 12), nur in `panel_s2f` (F19) | `metrics.stock_to_flow_planb` |
 | `metcalfe` | (Mittel von `AdrActCnt` über 30 Tage)², alle 30 Tage vorhanden (K4, F18) | `metrics.metcalfe_value` |
+| `momentum` | ln `CapMrktCurUSD` minus ln `CapMrktCurUSD` vor 12 Monaten, nur im Monatspanel (F28) | `metrics.momentum` |
 | `metcalfe_daily` | `AdrActCnt²` ohne Glättung, nur für den Robustheitstest (F18) | `metrics.metcalfe_value` mit `window=1` |
 
 Fenstergrößen und Mindestzahl der Tage stehen in `src/nvm/config.py`. Nummern in Klammern
@@ -191,6 +193,25 @@ Vergleichsreihen (`config.TEST_SERIES`). Lags höchstens 12 Monate (F22).
   Reihen nach AIC, mindestens je 1. Grenzen 4,94 und 5,73 (5 %, ein Regressor) aus Pesaran, Shin und Smith (2001).
   `bounds_test` in statsmodels nimmt bei einem Regressor die Grenzen für zwei, deshalb wird nur der F-Wert
   übernommen.
+
+## Prognosen
+
+Umsetzung in `scripts/04_prediction.py`, Einstellungen in `config.py`. Vier Methoden ohne Stock-to-Flow, die drei
+Vergleichsreihen, die Uhr und ln MC allein.
+
+- **Ziel (T4, F7):** Veränderung von ln MC über 1, 3, 6 und 12 Monate, Hauptergebnis ist 1 Monat.
+- **Schätzung (F6):** OLS mit Konstante, wachsendes Fenster ab 01/2012. Am Monatsende t zählen nur Paare, deren
+  Zielwert in t schon bekannt ist. Erste Prognose Ende 12/2019, letzter Zielmonat 09/2026: 81, 79, 76 und 70
+  Prognosen für 1, 3, 6 und 12 Monate. Regressor ist ln(MC / FV). Der Normalwert verschiebt ihn nur um eine
+  Konstante und ändert die Prognosen nicht.
+- **Vergleiche (F28, F29):** historischer Mittelwert (nur Konstante), Momentum und Uhr, jeweils ohne und mit Kennzahl.
+  Die Uhr ist ln(Tage seit dem 03.01.2009).
+- **OOS-R²:** 1 − Summe der quadrierten Fehler mit Kennzahl / ohne Kennzahl.
+- **Clark-West-Test:** einseitig, Newey-West mit h − 1 Lags, Normalverteilung.
+- **Regel:** bestanden, wenn R² > 0 und p < 0,05 gegen den historischen Mittelwert und gegen Momentum. Der Vergleich
+  mit der Uhr zählt nicht mit.
+- **Ausgaben:** `prediction.tex` (1 Monat), `prediction_horizons.tex` (3, 6 und 12 Monate, vier Methoden und Uhr),
+  `forecast_errors.pdf` (kumulierte Fehler² des historischen Mittelwerts minus Fehler² des Modells, 1 Monat).
 
 ## Tests zu Stock-to-Flow
 

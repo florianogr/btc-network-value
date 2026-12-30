@@ -93,6 +93,9 @@ def build() -> Panels:
         )
     )
 
+    # Momentum aus der ganzen Historie, für 2012 braucht es die Monatswerte von 2011 (F28)
+    momentum = metrics.momentum(to_monthly(panel)["CapMrktCurUSD"], config.MOMENTUM_MONTHS)
+
     # Vergleichsreihen, skaliert mit den Monatswerten der Stichprobe wie die Fair Values (F3)
     comparisons = metrics.comparison_series(
         panel,
@@ -113,7 +116,7 @@ def build() -> Panels:
     s2f, s2f_params = build_s2f(panel)
 
     panel = panel.loc[config.SAMPLE_START : config.SAMPLE_END]
-    monthly = to_monthly(panel).join(s2f["fv_s2f"])
+    monthly = to_monthly(panel).join([s2f["fv_s2f"], momentum.rename("momentum")])
     check_missing(panel.drop(columns="TxVolUSD"), "panel_daily")
     check_missing(monthly, "panel_monthly")
 

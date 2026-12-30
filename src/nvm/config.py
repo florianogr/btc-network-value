@@ -109,6 +109,12 @@ BOOTSTRAP_SEED = 20260930  # fester Seed, damit die p-Werte reproduzierbar sind
 BOUNDS_LOWER = 4.94
 BOUNDS_UPPER = 5.73
 
+# --- Prognosen (Kriterium 3) ------------------------------------------------------
+# Erste Prognose am letzten Monatsende vor OOS_START
+MOMENTUM_MONTHS = 12  # ln MC minus ln MC vor 12 Monaten (F28)
+FORECAST_HORIZONS = (1, 3, 6, 12)  # Monate, Hauptergebnis ist der erste Wert (F7)
+CLOCK = "Clock (ln days since 01/2009)"  # Tage seit GENESIS_DATE (F29)
+
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [
     pd.Timestamp("2012-11-28"),

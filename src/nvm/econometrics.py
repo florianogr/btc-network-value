@@ -1,5 +1,5 @@
 """Ökonometrische Bausteine: Einheitswurzeltests, Kointegration, Granger, VECM, Bounds-Test,
-OOS-R², S2F.
+Prognosen, S2F.
 """
 
 import warnings
@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from numpy.exceptions import ComplexWarning
+from scipy.stats import norm
 from statsmodels.stats.stattools import durbin_watson
 from statsmodels.tools.sm_exceptions import InterpolationWarning
 from statsmodels.tsa.ardl import UECM, ardl_select_order
@@ -338,6 +339,77 @@ def bounds_test(
         "beta": float(-res.params["fv.L1"] / res.params["mc.L1"]),
         "result": result,
     }
+
+
+def expanding_forecasts(
+    ln_mc: pd.Series, regressors: pd.DataFrame, horizon: int, first_origin: pd.Timestamp
+) -> pd.Series:
+    """Prognosen der Veränderung von ln MC über `horizon` Monate, wachsendes Fenster (F6, F7).
+
+    An jedem Monatsende t ab `first_origin` OLS mit Konstante auf allen Paaren, deren Zielwert in t
+    schon bekannt ist: Regressor aus Monat s, Veränderung von s bis s + horizon, s + horizon <= t.
+    Ohne Spalten in `regressors` ist die Prognose der historische Mittelwert.
+    Index ist das Monatsende t der Prognose, auch wenn der Zielwert noch nicht bekannt ist.
+    """
+    y = (ln_mc.shift(-horizon) - ln_mc).to_numpy()
+    x = np.column_stack([np.ones(len(ln_mc)), regressors.loc[ln_mc.index].to_numpy(dtype=float)])
+    origins = np.flatnonzero(ln_mc.index >= first_origin)
+    values = []
+    for t in origins:
+        known = t - horizon + 1  # letztes Paar: s = t - horizon
+        coef = np.linalg.lstsq(x[:known], y[:known], rcond=None)[0]
+        values.append(x[t] @ coef)
+    return pd.Series(values, index=ln_mc.index[origins])
+
+
+def clark_west(
+    actual: pd.Series, benchmark: pd.Series, forecast: pd.Series, hac_lags: int
+) -> float:
+    """Einseitiger p-Wert nach Clark und West (2007) für verschachtelte Modelle (F28).
+
+    H0: Das größere Modell prognostiziert nicht besser. Mittelwert von
+    e0² - (e1² - (Prognose0 - Prognose1)²) mit Newey-West-Fehlern, Normalverteilung.
+    """
+    f = (actual - benchmark) ** 2 - (actual - forecast) ** 2 + (benchmark - forecast) ** 2
+    res = sm.OLS(f.to_numpy(), np.ones(len(f))).fit(cov_type="HAC", cov_kwds={"maxlags": hac_lags})
+    return float(norm.sf(res.tvalues[0]))
+
+
+def compare_forecasts(
+    ln_mc: pd.Series,
+    benchmark: pd.DataFrame,
+    metric: pd.Series,
+    horizon: int,
+    first_origin: pd.Timestamp,
+) -> dict:
+    """Prognosen ohne und mit Kennzahl: OOS-R² und Clark-West-Test (T4, F28).
+
+    `benchmark` enthält die Regressoren des Vergleichsmodells, ohne Spalten nur die Konstante.
+    `errors` sind die Prognosefehler beider Modelle, Index ist der Zielmonat.
+    """
+    actual = (ln_mc.shift(-horizon) - ln_mc).rename("actual")
+    df = pd.DataFrame(
+        {
+            "actual": actual,
+            "without": expanding_forecasts(ln_mc, benchmark, horizon, first_origin),
+            "with": expanding_forecasts(
+                ln_mc, benchmark.assign(metric=metric), horizon, first_origin
+            ),
+        }
+    ).dropna()
+    errors = df[["without", "with"]].rsub(df["actual"], axis=0)
+    errors.index = ln_mc.index[ln_mc.index.get_indexer(df.index) + horizon]
+    return {
+        "n": len(df),
+        "r2": oos_r2(df["actual"], df["with"], df["without"]),
+        "p": clark_west(df["actual"], df["without"], df["with"], horizon - 1),
+        "errors": errors,
+    }
+
+
+def prediction_passed(comparisons: list[dict], significance: float = 0.05) -> bool:
+    """Kriterium bestanden: OOS-R² über null und p unter dem Testniveau in allen Vergleichen."""
+    return all(c["r2"] > 0 and c["p"] < significance for c in comparisons)
 
 
 def oos_r2(actual: pd.Series, forecast: pd.Series, benchmark: pd.Series) -> float:

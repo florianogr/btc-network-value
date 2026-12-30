@@ -184,6 +184,12 @@ def fit_statistics(market_cap: pd.Series, fair_value: pd.Series) -> dict[str, fl
     return {"r2": r2, "rmse": rmse, "r2_change": r2_change, "rmse_change": rmse_change}
 
 
+def momentum(market_cap: pd.Series, months: int = 12) -> pd.Series:
+    """ln MC minus ln MC vor `months` Monaten, erwartet lückenlose Monatswerte (F28)."""
+    ln_mc = np.log(market_cap)
+    return ln_mc - ln_mc.shift(months)
+
+
 def log(series: pd.Series) -> pd.Series:
     """Natürlicher Logarithmus, nicht-positive Werte werden zu NaN."""
     return np.log(series.where(series > 0))
