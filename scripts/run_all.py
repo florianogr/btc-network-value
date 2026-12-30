@@ -8,7 +8,13 @@ Was in der Arbeit steht, muss dieses Skript erzeugen.
 import runpy
 from pathlib import Path
 
-STEPS = ["02_build_panel.py", "03_long_run.py", "04_prediction.py", "05_s2f.py"]
+STEPS = [
+    "02_build_panel.py",
+    "03_long_run.py",
+    "04_prediction.py",
+    "05_s2f.py",
+    "06_figures.py",
+]
 
 
 def main() -> None:

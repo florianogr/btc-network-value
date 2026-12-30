@@ -26,7 +26,7 @@ def johansen(df: pd.DataFrame, det_order: int = 0, k_ar_diff: int = 1) -> pd.Dat
     """Johansen-Trace-Test mit 5 %-kritischen Werten."""
     res = coint_johansen(df.dropna(), det_order, k_ar_diff)
     return pd.DataFrame(
-        {"Trace": res.lr1, "5% krit.": res.cvt[:, 1]},
+        {"Trace": res.lr1, "5% crit.": res.cvt[:, 1]},
         index=[f"r <= {i}" for i in range(len(res.lr1))],
     )
 

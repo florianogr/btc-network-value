@@ -12,7 +12,7 @@ def main() -> None:
     panel = data.load_panel("daily")
 
     fig, ax = plt.subplots()
-    ax.plot(panel.index, panel["nvt"], label="NVT-Signal (90 Tage)")
+    ax.plot(panel.index, panel["nvt"], label="NVT Signal (90 days)")
     ax.axvline(config.OOS_START, color="black", linewidth=0.8)
     plotting.mark_events(ax)
     ax.set_yscale("log")

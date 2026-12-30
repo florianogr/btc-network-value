@@ -30,15 +30,17 @@ des Datenstands und ist nicht Teil von `run_all.py`.
 ```
 data/raw/<datum>/        eingefrorener Datenstand, nie bearbeiten (Herkunft in SOURCES.md)
 data/processed/          panel_daily.parquet, panel_monthly.parquet (wird erzeugt)
-src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum
+src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum, Methoden (METHODS)
 src/nvm/data.py          Download + Laden
 src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values
 src/nvm/econometrics.py  ADF/KPSS, Kointegration, VECM, Granger, OOS-R²
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
-scripts/                 01_download, 02_build_panel, 03_long_run (B), 04_prediction (A), 05_s2f (C), run_all
+scripts/                 01_download, 02_build_panel, 03_long_run (B), 04_prediction (A), 05_s2f (C),
+                         06_figures (Marktwert und Fair Values), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
-tests/                   pytest-Tests der Kennzahlen und Fair Values
+tests/                   pytest-Tests der Kennzahlen, Fair Values und Ausgaben
 checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
+notes/                   Ergebnisnotizen auf Englisch, eine je Arbeitsschritt
 output/                  figures/ und tables/ für Overleaf
 ```
 
@@ -57,6 +59,10 @@ output/                  figures/ und tables/ für Overleaf
   Merge in `main` nur per Pull Request nach Review durch eine andere Person.
 - **Output im Paper-Format.** Abbildungen über `plotting.save_figure()`, Tabellen über
   `plotting.save_table()`. Keine Zahlen von Hand abtippen.
+- **Beschriftungen auf Englisch.** Gilt für alle Abbildungen und Tabellen. Linien müssen in Graustufen
+  unterscheidbar sein (durchgezogen, gestrichelt).
+- **Methoden nur in `config.METHODS`.** `06_figures.py` zeichnet daraus `overview.pdf` (Marktkapitalisierung
+  und Fair Value) und `deviation.pdf` (ln(MC/FV)), je Methode ein Diagramm.
 - **Geheimnisse in `.env`.** Wird über `python-dotenv` geladen.
 
 ## Arbeitsablauf

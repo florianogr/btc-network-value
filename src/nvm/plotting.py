@@ -1,6 +1,7 @@
 """Einheitlicher Abbildungsstil: Vektor-PDF in Graustufen, Tabellen als LaTeX."""
 
 import matplotlib as mpl
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pandas as pd
 
@@ -39,17 +40,51 @@ def mark_events(ax, halvings: bool = True, etf: bool = True) -> None:
         ax.axvline(config.ETF_START, color="#000000", linewidth=0.6, linestyle="--")
 
 
+def panel_grid(titles: list[str], ncols: int = 2):
+    """Kleine Diagramme mit gemeinsamen Achsen, eines je Titel. Gibt Figure und Achsen zurück.
+
+    Bei ungerader Anzahl bleibt das letzte Feld leer, das Diagramm darüber zeigt dann die Jahre.
+    """
+    nrows = -(-len(titles) // ncols)
+    fig, grid = plt.subplots(
+        nrows,
+        ncols,
+        figsize=(6.0, 0.6 + 2.0 * nrows),
+        sharex=True,
+        sharey=True,
+        squeeze=False,
+        layout="constrained",
+    )
+    axes = list(grid.flat)
+    for ax in axes[len(titles) :]:
+        ax.remove()
+    axes = axes[: len(titles)]
+    for i, (ax, title) in enumerate(zip(axes, titles, strict=True)):
+        ax.set_title(title, fontsize=10)
+        ax.xaxis.set_major_locator(mdates.YearLocator(4))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        ax.tick_params(labelbottom=i + ncols >= len(titles))
+    return fig, axes
+
+
 def save_figure(fig, name: str) -> None:
-    """Speichert nach output/figures/<name>.pdf. Dateiname bleibt stabil für Overleaf."""
+    """Speichert nach output/figures/<name>.pdf. Dateiname bleibt stabil für Overleaf.
+
+    Ohne Erstellungsdatum, damit sich die Datei in Git nur bei echten Änderungen ändert.
+    """
     config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(config.FIGURES_DIR / f"{name}.pdf")
+    fig.savefig(config.FIGURES_DIR / f"{name}.pdf", metadata={"CreationDate": None})
     plt.close(fig)
 
 
 def save_table(df: pd.DataFrame, name: str, float_format: str = "%.3f", **kwargs) -> None:
-    """Speichert nach output/tables/<name>.tex."""
+    """Speichert nach output/tables/<name>.tex. Sonderzeichen wie % und <= werden LaTeX-tauglich."""
     config.TABLES_DIR.mkdir(parents=True, exist_ok=True)
-    df.to_latex(config.TABLES_DIR / f"{name}.tex", float_format=float_format, **kwargs)
+    kwargs.setdefault("escape", True)
+    tex = df.to_latex(float_format=float_format, **kwargs)
+    # "<" erscheint in der LaTeX-Standardkodierung im Text als "¡"
+    tex = tex.replace("<=", r"$\leq$")
+    (config.TABLES_DIR / f"{name}.tex").write_text(tex, encoding="utf-8")
 
 
 set_style()

@@ -46,6 +46,16 @@ ADDRESS_WINDOW = 30
 # Stichtag für die Handrechnung des NVT Signals (checks/nvt_<Datum>.csv)
 NVT_CHECK_DATE = pd.Timestamp("2020-12-31")
 
+# --- Methoden in den Abbildungen ------------------------------------------------
+# Spalte des Fair Values im Panel -> Titel. Einzige Liste der Methoden: Eine neue Zeile hier
+# ergänzt das Diagramm in overview.pdf und deviation.pdf (F13, F17).
+METHODS = {
+    "fv_nvt": "NVT",
+    "fv_velocity": "Velocity",
+    "fv_metcalfe": "Metcalfe",
+    "fv_mvrv": "MVRV",
+}
+
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [
     pd.Timestamp("2012-11-28"),

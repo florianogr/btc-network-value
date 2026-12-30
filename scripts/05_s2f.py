@@ -12,7 +12,7 @@ def main() -> None:
     panel = data.load_panel("monthly")
 
     fig, ax = plt.subplots()
-    ax.plot(panel.index, metrics.log(panel["sf"]), label="log(SF)")
+    ax.plot(panel.index, metrics.log(panel["sf"]), label="ln(stock-to-flow)")
     plotting.mark_events(ax, etf=False)
     ax.legend()
     plotting.save_figure(fig, "s2f")
