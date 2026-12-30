@@ -25,6 +25,7 @@ None of the four methods meets the criterion. The level of MC alone does, and so
 
 **Limits.**
 - The period from 2020 covers few market cycles. With 81 forecasts, small true gains are easily missed.
-- Longer horizons overlap, so the 12-month forecasts cover fewer than seven independent periods. In simulations without any true effect, 14% of series met the criterion at 12 months, compared with 5% at one month.
+- Longer horizons overlap, so the 12-month forecasts cover fewer than seven independent periods. We also ran a check with 1,000 artificial MC series that are unrelated to the metric. With constant growth, the NVT fair value still meets the criterion in 9% of them at one month and in 14% at 12 months (Metcalfe: 4% and 7%).
+- If the growth of the artificial series slows over time, as it did for Bitcoin, these shares rise to between 39% and 45% at every horizon. The gap ln(MC/FV) then works like a clock. Passing the criterion is therefore weak evidence for a metric, especially at longer horizons.
 - We test nine series at one month, so a single pass close to p = 0.05 may be chance.
 - The forecasts do not consider trading costs or risk, so they do not show whether a strategy would be profitable.

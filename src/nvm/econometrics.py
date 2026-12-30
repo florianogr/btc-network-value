@@ -341,10 +341,15 @@ def bounds_test(
     }
 
 
+def first_origin(index: pd.DatetimeIndex, oos_start: pd.Timestamp) -> pd.Timestamp:
+    """Letztes Monatsende vor der Out-of-sample-Phase, dort entsteht die erste Prognose (F6)."""
+    return index[index < oos_start][-1]
+
+
 def expanding_forecasts(
     ln_mc: pd.Series, regressors: pd.DataFrame, horizon: int, first_origin: pd.Timestamp
 ) -> pd.Series:
-    """Prognosen der Veränderung von ln MC über `horizon` Monate, wachsendes Fenster (F6, F7).
+    """Prognosen der Veränderung von ln MC über `horizon` Monate, wachsendes Fenster (F6).
 
     An jedem Monatsende t ab `first_origin` OLS mit Konstante auf allen Paaren, deren Zielwert in t
     schon bekannt ist: Regressor aus Monat s, Veränderung von s bis s + horizon, s + horizon <= t.
@@ -410,6 +415,93 @@ def compare_forecasts(
 def prediction_passed(comparisons: list[dict], significance: float = 0.05) -> bool:
     """Kriterium bestanden: OOS-R² über null und p unter dem Testniveau in allen Vergleichen."""
     return all(c["r2"] > 0 and c["p"] < significance for c in comparisons)
+
+
+def growth_paths(ln_mc: pd.Series, clock: pd.Series) -> pd.DataFrame:
+    """Erwartetes Wachstum von ln MC je Monat für die Kontrollrechnung (F29).
+
+    constant: Mittelwert von Δln MC. slowing: Regression von Δln MC auf Konstante und Δclock,
+    `clock` ist ln(Tage seit dem ersten Block).
+    """
+    changes = pd.DataFrame({"y": ln_mc.diff(), "x": clock.diff()}).dropna()
+    slowing = sm.OLS(changes["y"], sm.add_constant(changes["x"])).fit().fittedvalues
+    return pd.DataFrame({"constant": changes["y"].mean(), "slowing": slowing})
+
+
+def simulate_ln_mc(ln_mc: pd.Series, growth: pd.Series, simulations: int, seed: int) -> np.ndarray:
+    """Künstliche Reihen für ln MC, eine je Zeile, Spalten wie `ln_mc` (F29).
+
+    Δln MC = Wachstum + Abweichung, die Abweichung aus den Daten bekommt in jedem Monat ein
+    zufälliges Vorzeichen. Werte vor dem ersten Monat in `growth` bleiben wie in den Daten.
+    """
+    deviation = (ln_mc.diff().loc[growth.index] - growth).to_numpy()
+    signs = np.random.default_rng(seed).choice([-1.0, 1.0], size=(simulations, len(growth)))
+    history = ln_mc.loc[ln_mc.index < growth.index[0]].to_numpy()
+    paths = history[-1] + np.cumsum(growth.to_numpy() + signs * deviation, axis=1)
+    return np.hstack([np.tile(history, (simulations, 1)), paths])
+
+
+def batch_forecasts(y: np.ndarray, x: np.ndarray, horizon: int, start: int) -> np.ndarray:
+    """Wie expanding_forecasts, aber für viele Reihen zugleich.
+
+    y ist die Veränderung über `horizon` Monate (Reihen x Monate), x enthält die Regressoren samt
+    Konstante (Reihen x Monate x Regressoren), `start` ist die Position der ersten Prognose.
+    Laufende Summen von x'x und x'y ersetzen die einzelnen Regressionen.
+    """
+    xx = np.cumsum(x[:, :, :, None] * x[:, :, None, :], axis=1)
+    xy = np.cumsum(x * y[:, :, None], axis=1)
+    origins = np.arange(start, y.shape[1] - horizon)
+    last_known = origins - horizon
+    coef = np.linalg.solve(xx[:, last_known], xy[:, last_known][..., None])[..., 0]
+    return (x[:, origins] * coef).sum(axis=2)
+
+
+def batch_prediction_passed(
+    ln_mc: np.ndarray,
+    ln_fv: np.ndarray,
+    momentum_months: int,
+    horizon: int,
+    start: int,
+    significance: float = 0.05,
+) -> np.ndarray:
+    """T4 für viele Reihen zugleich: True, wo die Kennzahl ln(MC/FV) besteht (F28, F29).
+
+    `ln_mc` hat vor dem ersten Monat von `ln_fv` noch `momentum_months` Spalten Vorlauf. Gleiche
+    Rechnung wie compare_forecasts gegen Mittelwert und Momentum mit prediction_passed.
+    """
+    momentum = ln_mc[:, momentum_months:] - ln_mc[:, :-momentum_months]
+    mc = ln_mc[:, momentum_months:]
+    metric, const = mc - ln_fv, np.ones_like(mc)
+    y = np.zeros_like(mc)  # die letzten `horizon` Spalten werden nie benutzt
+    y[:, :-horizon] = mc[:, horizon:] - mc[:, :-horizon]
+    actual = y[:, start:-horizon]
+    passed = np.ones(len(mc), dtype=bool)
+    for benchmark in ([const], [const, momentum]):
+        without = batch_forecasts(y, np.stack(benchmark, axis=2), horizon, start)
+        with_metric = batch_forecasts(y, np.stack([*benchmark, metric], axis=2), horizon, start)
+        e0, e1 = (actual - without) ** 2, (actual - with_metric) ** 2
+        f = e0 - e1 + (without - with_metric) ** 2
+        mean = f.mean(axis=1)
+        u = f - mean[:, None]
+        variance = (u**2).sum(axis=1)  # Newey-West mit horizon - 1 Lags
+        for lag in range(1, horizon):
+            variance += 2 * (1 - lag / horizon) * (u[:, lag:] * u[:, :-lag]).sum(axis=1)
+        p = norm.sf(mean / np.sqrt(variance) * f.shape[1])
+        passed &= (e1.sum(axis=1) < e0.sum(axis=1)) & (p < significance)
+    return passed
+
+
+def classify(tests_passed: int, min_tests: int, direction: str, predicts: bool) -> dict[str, bool]:
+    """Einordnung einer Kennzahl in der Ergebnistabelle (T6, F30).
+
+    Explains: genug bestandene Kointegrationstests. Tracks: Die Kennzahl folgt der MC und nicht
+    umgekehrt. Predicts: T4 bestanden (F28).
+    """
+    return {
+        "Explains": tests_passed >= min_tests,
+        "Tracks": direction == "metric follows MC",
+        "Predicts": predicts,
+    }
 
 
 def oos_r2(actual: pd.Series, forecast: pd.Series, benchmark: pd.Series) -> float:

@@ -38,11 +38,12 @@ src/nvm/econometrics.py  Einheitswurzeln, Kointegration, Granger (Toda-Yamamoto)
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
 scripts/                 01_download, 02_build_panel,
                          03_long_run (Fit, Einheitswurzeln, Kointegration),
-                         04_prediction (Prognosen, OOS-R², Clark-West),
+                         04_prediction (Prognosen, OOS-R², Clark-West, Kontrollrechnung),
                          05_s2f (Nachbau, Placebo, Strukturbruch), 06_figures (Marktwert und Fair Values),
-                         07_dynamics (wer folgt wem: Granger, VECM, Bounds-Test), run_all
+                         07_dynamics (wer folgt wem: Granger, VECM, Bounds-Test),
+                         08_results (Ergebnistabelle für Abschnitt 3.1), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
-tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-, Kointegrations- und Granger-Tests, Prognosen, Ausgaben
+tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-, Kointegrations- und Granger-Tests, Prognosen, Ergebnistabelle, Ausgaben
 checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
 notes/                   Ergebnisnotizen auf Englisch, eine je Arbeitsschritt
 output/                  figures/ und tables/ für Overleaf
@@ -69,6 +70,8 @@ output/                  figures/ und tables/ für Overleaf
 - **Methoden nur in `config.METHODS`.** `06_figures.py` zeichnet daraus `overview.pdf` (Marktkapitalisierung
   und Fair Value) und `deviation.pdf` (ln(MC/FV)), je Methode ein Diagramm.
   Vergleichsreihen für die Tests stehen getrennt davon in `config.COMPARISONS`.
+- **`results.tex` rechnet selbst.** `08_results.py` nutzt dieselben Funktionen wie die Einzeltabellen, pytest
+  prüft, dass die Werte übereinstimmen. Vorher `run_all.py` laufen lassen.
 - **Geheimnisse in `.env`.** Wird über `python-dotenv` geladen.
 
 ## Arbeitsablauf

@@ -15,6 +15,7 @@ STEPS = [
     "05_s2f.py",
     "06_figures.py",
     "07_dynamics.py",
+    "08_results.py",
 ]
 
 

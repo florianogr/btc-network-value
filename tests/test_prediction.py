@@ -1,4 +1,6 @@
-"""Tests zu den Prognosen (T4, F6, F7, F28)."""
+"""Tests zu den Prognosen (T4, F6, F28, F29)."""
+
+import runpy
 
 import numpy as np
 import pandas as pd
@@ -9,7 +11,7 @@ from nvm import config, econometrics, metrics
 # Ein Jahr Vorlauf für das Momentum, wie im Panel
 MONTHS = pd.date_range("2011-01-01", config.SAMPLE_END, freq="ME", name="time")
 SAMPLE = MONTHS[MONTHS >= config.SAMPLE_START]
-FIRST_ORIGIN = SAMPLE[SAMPLE < config.OOS_START][-1]
+FIRST_ORIGIN = econometrics.first_origin(SAMPLE, config.OOS_START)
 PAIRS = 200
 
 
@@ -95,3 +97,54 @@ def test_catching_up_market_passes():
 
 def test_unrelated_metric_rarely_passes():
     assert pass_rate(0.0) <= 0.15
+
+
+@pytest.mark.parametrize("horizon", config.FORECAST_HORIZONS)
+def test_batch_matches_single_series(horizon):
+    """Die vektorisierte Rechnung der Kontrollrechnung ergibt dasselbe wie die einzelne."""
+    pairs = [make_pair(seed, catch_up) for seed in range(20) for catch_up in (0.0, 0.05)]
+    single = []
+    for mc, fv in pairs:
+        ln_mc, x = inputs(mc, fv)
+        comparisons = [
+            econometrics.compare_forecasts(ln_mc, b, x["metric"], horizon, FIRST_ORIGIN)
+            for b in (x[[]], x[["momentum"]])
+        ]
+        single.append(econometrics.prediction_passed(comparisons, config.SIGNIFICANCE))
+    batch = econometrics.batch_prediction_passed(
+        np.array([mc for mc, _ in pairs]),
+        np.array([fv.loc[SAMPLE] for _, fv in pairs]),
+        config.MOMENTUM_MONTHS,
+        horizon,
+        SAMPLE.get_loc(FIRST_ORIGIN),
+        config.SIGNIFICANCE,
+    )
+    assert 0 < sum(single) < len(single)
+    assert batch.tolist() == single
+
+    ln_mc, x = inputs(*pairs[1])
+    y = (ln_mc.shift(-horizon) - ln_mc).fillna(0).to_numpy()[None]
+    design = np.column_stack([np.ones(len(x)), x])[None]
+    batch_values = econometrics.batch_forecasts(y, design, horizon, SAMPLE.get_loc(FIRST_ORIGIN))
+    expected = econometrics.expanding_forecasts(ln_mc, x, horizon, FIRST_ORIGIN)[:-horizon]
+    np.testing.assert_allclose(batch_values[0], expected, atol=1e-8)
+
+
+def test_simulated_series_keep_2011_and_growth():
+    months = MONTHS[11:]
+    ln_mc = make_pair(1, 0.0)[0]
+    growth = pd.DataFrame({"g": 0.01}, index=months[1:])["g"]
+    paths = econometrics.simulate_ln_mc(ln_mc, growth, 50, seed=1)
+    assert paths.shape == (50, len(MONTHS))
+    assert (paths[:, :12] == ln_mc.iloc[:12].to_numpy()).all()
+    size = np.abs(np.diff(paths[:, 11:], axis=1) - 0.01)
+    expected = np.abs(ln_mc.diff().iloc[12:].to_numpy() - 0.01)
+    np.testing.assert_allclose(size, np.tile(expected, (50, 1)))
+
+
+def test_slowing_growth_causes_false_alarms():
+    """Bei nachlassendem Wachstum besteht T4 oft auch ohne Bezug zur MC (F29)."""
+    script = runpy.run_path(str(config.ROOT / "scripts" / "04_prediction.py"))
+    share = script["false_alarms"](200, ["fv_nvt"], (1,))["1 month"]
+    assert share["Constant", "NVT"] <= 20
+    assert share["Slowing", "NVT"] > 25

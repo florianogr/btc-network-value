@@ -199,7 +199,7 @@ Vergleichsreihen (`config.TEST_SERIES`). Lags höchstens 12 Monate (F22).
 Umsetzung in `scripts/04_prediction.py`, Einstellungen in `config.py`. Vier Methoden ohne Stock-to-Flow, die drei
 Vergleichsreihen, die Uhr und ln MC allein.
 
-- **Ziel (T4, F7):** Veränderung von ln MC über 1, 3, 6 und 12 Monate, Hauptergebnis ist 1 Monat.
+- **Ziel (T4, F6):** Veränderung von ln MC über 1, 3, 6 und 12 Monate, Hauptergebnis ist 1 Monat.
 - **Schätzung (F6):** OLS mit Konstante, wachsendes Fenster ab 01/2012. Am Monatsende t zählen nur Paare, deren
   Zielwert in t schon bekannt ist. Erste Prognose Ende 12/2019, letzter Zielmonat 09/2026: 81, 79, 76 und 70
   Prognosen für 1, 3, 6 und 12 Monate. Regressor ist ln(MC / FV). Der Normalwert verschiebt ihn nur um eine
@@ -212,6 +212,30 @@ Vergleichsreihen, die Uhr und ln MC allein.
   mit der Uhr zählt nicht mit.
 - **Ausgaben:** `prediction.tex` (1 Monat), `prediction_horizons.tex` (3, 6 und 12 Monate, vier Methoden und Uhr),
   `forecast_errors.pdf` (kumulierte Fehler² des historischen Mittelwerts minus Fehler² des Modells, 1 Monat).
+
+### Kontrollrechnung (F29), `prediction_false_alarms.tex`
+
+Wie oft besteht eine Kennzahl T4, obwohl sie keinen Bezug zur MC hat? Je Variante 1.000 künstliche Reihen für
+ln MC, `config.FALSE_ALARM_SEED` als fester Seed.
+
+- **Künstliche MC:** Δln MC = Wachstum + Abweichung, ab 01/2012. Die Abweichungen kommen aus den Daten und bekommen in
+  jedem Monat ein zufälliges Vorzeichen. Die Werte von 2011 bleiben wie in den Daten, das Momentum braucht sie.
+- **Wachstum:** gleichbleibend (Mittelwert von Δln MC) oder nachlassend (Regression von Δln MC auf Konstante und
+  Δln(Tage seit dem 03.01.2009)), jeweils über 177 Monate.
+- **Kennzahl:** ln(MC / FV) mit der künstlichen MC und dem unveränderten ln FV von NVT und Metcalfe.
+- **Rechnung:** `econometrics.batch_prediction_passed`, dieselbe Regel wie oben, für alle Reihen zugleich.
+
+## Ergebnistabelle
+
+Umsetzung in `scripts/08_results.py`, Ausgabe `results.tex` (F13, T6, F30). Zeilen: fünf Methoden und das Placebo.
+
+| Spalte | Bedingung für „yes“ |
+|---|---|
+| Explains | mindestens zwei der drei Kointegrationstests bestanden, Lags nach AIC |
+| Tracks | Ergebnis „metric follows MC“ im Granger-Test, Lags nach AIC |
+| Predicts | T4 bei 1 Monat bestanden, gegen den historischen Mittelwert und gegen Momentum (F28) |
+
+Für Stock-to-Flow enthält die Tabelle nur den Fit (F10), sonst „--“.
 
 ## Tests zu Stock-to-Flow
 

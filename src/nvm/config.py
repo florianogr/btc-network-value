@@ -112,8 +112,16 @@ BOUNDS_UPPER = 5.73
 # --- Prognosen (Kriterium 3) ------------------------------------------------------
 # Erste Prognose am letzten Monatsende vor OOS_START
 MOMENTUM_MONTHS = 12  # ln MC minus ln MC vor 12 Monaten (F28)
-FORECAST_HORIZONS = (1, 3, 6, 12)  # Monate, Hauptergebnis ist der erste Wert (F7)
+FORECAST_HORIZONS = (1, 3, 6, 12)  # Monate, Hauptergebnis ist der erste Wert (F6)
 CLOCK = "Clock (ln days since 01/2009)"  # Tage seit GENESIS_DATE (F29)
+# Kontrollrechnung: Wie oft besteht eine Kennzahl ohne Bezug zur MC (F29)?
+FALSE_ALARM_SERIES = 1_000  # künstliche Reihen je Wachstumsvariante
+FALSE_ALARM_SEED = 20191231  # fester Seed, damit die Anteile reproduzierbar sind
+FALSE_ALARM_METRICS = ["fv_nvt", "fv_metcalfe"]
+
+# --- Ergebnistabelle -------------------------------------------------------------
+# Zeilen von results.tex: alle Methoden und das Placebo (F30)
+RESULT_SERIES = METHODS | {"fv_placebo": COMPARISONS["fv_placebo"]}
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [
