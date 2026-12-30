@@ -83,8 +83,8 @@ nicht von uns berechnet.
   5.387 Tage bzw. 177 Monate. September 2026 ist der letzte Monat mit vollständigen Daten
   aus beiden Quellen. Die Out-of-sample-Phase beginnt am 01.01.2020.
 - **Vorlauf aus 2011:** Die Rohdaten reichen weiter zurück (Coin Metrics bis 2009, blockchain.com bis
-  August 2010). Daten vor 2012 fließen außer bei Stock-to-Flow nicht in die Analyse ein. Sie werden nur als Vorlauf für
-  gleitende Kennzahlen genutzt, damit diese am 01.01.2012 schon einen Wert haben:
+  August 2010). Daten vor 2012 fließen außer bei Stock-to-Flow nicht in die
+  Analyse ein. Sie werden nur als Vorlauf für gleitende Kennzahlen genutzt, damit diese am 01.01.2012 schon einen Wert haben:
   - Metcalfe: die letzten 29 Tage von 2011
   - NVT Signal: die letzten 89 Tage von 2011
   - Velocity und Stock-to-Flow: das ganze Jahr 2011
@@ -138,6 +138,20 @@ Ausnahme: `fv_s2f` gibt es nur monatlich, in `panel_s2f` und im Monatspanel.
 - **Kontrolle:** `checks/nvt_2020-12-31.csv` enthält Marktkapitalisierung und Transaktionsvolumen der
   90 Tage bis einschließlich 31.12.2020, um das NVT Signal von Hand nachzurechnen. Die Datei
   erzeugt `02_build_panel.py`.
+
+## Tests zu Stock-to-Flow
+
+Umsetzung in `scripts/05_s2f.py` und `econometrics.py`, Einstellungen in `config.py`.
+
+- **Placebo (F20), `s2f_placebo.tex`:** gleiche Regression auf denselben 104 Monaten, aber mit einer anderen
+  erklärenden Variable: Monatsnummer (0 = Juli 2010), ln(Tage seit dem ersten Block am 03.01.2009) und
+  ln(`sf`) mit 365-Tage-Zufluss. Konstante und Steigung bleiben nach 02/2019 fest. RMSE ist die Wurzel aus
+  dem mittleren quadrierten ln(MC / FV), DW die Durbin-Watson-Statistik.
+- **Strukturbruch (F21), `s2f_break.tex`:** Regression über 195 Monate mit eigener Konstante und eigenem
+  Exponenten ab 03/2019. Der F-Wert testet mit Newey-West-Fehlern (12 Lags), ob beide gleich geblieben sind.
+- **Simulierter p-Wert (F21):** 2.000 Reihen ohne Bruch aus der Regression über alle Monate plus AR(1)-Fehler
+  mit normalverteilten Schocks, `config.S2F_SEED` als fester Seed.
+  p = (1 + Zahl der F-Werte, die mindestens so groß sind wie unserer) / 2.001.
 
 ## Hinweise
 

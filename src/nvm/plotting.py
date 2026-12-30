@@ -109,7 +109,7 @@ def save_table(df: pd.DataFrame, name: str, float_format: str = "%.3f", **kwargs
     kwargs.setdefault("escape", True)
     tex = df.to_latex(float_format=float_format, **kwargs)
     # "<" erscheint in der LaTeX-Standardkodierung im Text als "¡"
-    tex = tex.replace("<=", r"$\leq$").replace("R²", "$R^2$")
+    tex = tex.replace("<=", r"$\leq$").replace("<", "$<$").replace("R²", "$R^2$")
     (config.TABLES_DIR / f"{name}.tex").write_text(tex, encoding="utf-8")
 
 

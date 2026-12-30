@@ -33,12 +33,12 @@ data/processed/          panel_daily, panel_monthly, panel_s2f (.parquet, wird e
 src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum, Methoden (METHODS)
 src/nvm/data.py          Download + Laden
 src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values
-src/nvm/econometrics.py  ADF/KPSS, Kointegration, VECM, Granger, OOS-R², S2F-Schätzung
+src/nvm/econometrics.py  ADF/KPSS, Kointegration, VECM, Granger, OOS-R², S2F-Schätzung und Bruchtest
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
-scripts/                 01_download, 02_build_panel, 03_long_run, 04_prediction, 05_s2f,
-                         06_figures (Marktwert und Fair Values), run_all
+scripts/                 01_download, 02_build_panel, 03_long_run, 04_prediction,
+                         05_s2f (Nachbau, Placebo, Strukturbruch), 06_figures (Marktwert und Fair Values), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
-tests/                   pytest-Tests der Kennzahlen, Fair Values und Ausgaben
+tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-Tests und Ausgaben
 checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
 notes/                   Ergebnisnotizen auf Englisch, eine je Arbeitsschritt
 output/                  figures/ und tables/ für Overleaf
@@ -61,7 +61,7 @@ output/                  figures/ und tables/ für Overleaf
 - **Output im Paper-Format.** Abbildungen über `plotting.save_figure()`, Tabellen über
   `plotting.save_table()`. Keine Zahlen von Hand abtippen.
 - **Beschriftungen auf Englisch.** Gilt für alle Abbildungen und Tabellen. Linien müssen in Graustufen
-  unterscheidbar sein (durchgezogen, gestrichelt).
+  unterscheidbar sein (durchgezogen, gestrichelt, Linienbreite).
 - **Methoden nur in `config.METHODS`.** `06_figures.py` zeichnet daraus `overview.pdf` (Marktkapitalisierung
   und Fair Value) und `deviation.pdf` (ln(MC/FV)), je Methode ein Diagramm.
 - **Geheimnisse in `.env`.** Wird über `python-dotenv` geladen.

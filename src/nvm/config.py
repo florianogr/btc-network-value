@@ -52,6 +52,10 @@ S2F_START = pd.Timestamp("2010-07-01")  # erster Monat mit Preisdaten (F11)
 S2F_FIT_END = pd.Timestamp("2019-02-28")  # Ende der Schätzung wie bei PlanB (F19)
 S2F_LOST_COINS = 1_000_000  # Abzug vom Bestand für verlorene BTC (F19)
 S2F_HAC_LAGS = 12  # Newey-West-Lags in Monaten (F19)
+# Placebo und Strukturbruch (F20, F21)
+GENESIS_DATE = pd.Timestamp("2009-01-03")  # erster Block, Nullpunkt für ln(Tage)
+S2F_SIMULATIONS = 2_000  # simulierte Reihen ohne Bruch
+S2F_SEED = 20190228  # fester Seed, damit der p-Wert reproduzierbar ist
 # Veröffentlichte Werte zum Vergleich in s2f_replication.tex
 PLANB_2019 = {
     "start": pd.Timestamp("2009-12-01"),
