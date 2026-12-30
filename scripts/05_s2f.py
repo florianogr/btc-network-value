@@ -68,25 +68,27 @@ def placebo_table(panel: pd.DataFrame) -> pd.DataFrame:
 
 def break_table(panel: pd.DataFrame) -> pd.DataFrame:
     """Bruch in Konstante und Exponent nach dem Ende der Schätzung (F21)."""
-    test = econometrics.simulated_break_test(
-        np.log(panel["CapMrktCurUSD"]),
-        np.log(panel["sf_planb"]),
-        config.S2F_FIT_END,
-        config.S2F_HAC_LAGS,
-        config.S2F_SIMULATIONS,
-        config.S2F_SEED,
-    )
-
+    y, x = np.log(panel["CapMrktCurUSD"]), np.log(panel["sf_planb"])
+    fixed = (config.S2F_FIT_END, config.S2F_HAC_LAGS)
+    test = econometrics.simulated_break_test(y, x, *fixed, config.S2F_SIMULATIONS, config.S2F_SEED)
+    # Derselbe Test mit vorgegebener, höherer Persistenz der Fehler
+    persistence = {
+        f"p-value (simulated, persistence {rho})": econometrics.simulated_break_test(
+            y, x, *fixed, config.S2F_PERSISTENCE_SIMULATIONS, config.S2F_SEED, rho=rho
+        )["p_simulated"]
+        for rho in config.S2F_PERSISTENCE
+    }
     rows = {
         f"Exponent {BEFORE.lower()}": f"{test['b_before']:.2f}",
         f"Exponent {BEFORE.lower()} (s.e.)": f"({test['se_before']:.2f})",
         f"Exponent {AFTER.lower()}": f"{test['b_after']:.2f}",
         f"Exponent {AFTER.lower()} (s.e.)": f"({test['se_after']:.2f})",
         "F statistic": f"{test['f']:.2f}",
-        "p-value (standard)": "<0.001"
-        if test["p_standard"] < 0.001
-        else f"{test['p_standard']:.3f}",
-        "p-value (simulated)": f"{test['p_simulated']:.3f}",
+        "p-value (standard)": plotting.format_p(test["p_standard"]),
+        f"p-value (simulated, estimated persistence {test['rho']:.2f})": (
+            f"{test['p_simulated']:.3f}"
+        ),
+        **{name: f"{p:.3f}" for name, p in persistence.items()},
         "Months": f"{len(panel)}",
     }
     return pd.DataFrame.from_dict(rows, orient="index", columns=["Estimate"])

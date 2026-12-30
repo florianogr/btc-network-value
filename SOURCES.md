@@ -87,7 +87,7 @@ nicht von uns berechnet.
   Analyse ein. Sie werden nur als Vorlauf für gleitende Kennzahlen genutzt, damit diese am 01.01.2012 schon einen Wert haben:
   - Metcalfe: die letzten 29 Tage von 2011
   - NVT Signal: die letzten 89 Tage von 2011
-  - Velocity und Stock-to-Flow: das ganze Jahr 2011
+  - Velocity, Stock-to-Flow (`sf`) und Placebo: das ganze Jahr 2011
 - **Stock-to-Flow (F11):** Die Schätzung braucht Werte ab Juli 2010, dem ersten Monat mit Preisdaten.
   Sie stehen in einem eigenen Panel `panel_s2f` mit 195 Monatswerten von 07/2010 bis 09/2026.
 - **Panel:** `scripts/02_build_panel.py` berechnet die Kennzahlen auf der ganzen Historie und
@@ -139,6 +139,38 @@ Ausnahme: `fv_s2f` gibt es nur monatlich, in `panel_s2f` und im Monatspanel.
   90 Tage bis einschließlich 31.12.2020, um das NVT Signal von Hand nachzurechnen. Die Datei
   erzeugt `02_build_panel.py`.
 
+## Vergleichsreihen
+
+Drei Reihen im Tages- und im Monatspanel, die nur zum Vergleich in den Tests dienen (`config.COMPARISONS`).
+Sie sind keine Methoden und erscheinen nicht in den Abbildungen.
+
+| Spalte | Formel vor der Skalierung | Annahme |
+|---|---|---|
+| `fv_placebo` | Mittel von `CapMrktCurUSD` über 365 Tage, mind. 330 Tage vorhanden | F24 |
+| `fv_nvt_btc` | Mittel von `TxVolUSD / PriceUSD` über 90 Tage, mind. 81 Tage vorhanden | F8 |
+| `fv_velocity_btc` | Mittel von `TxVolUSD / PriceUSD` über 365 Tage × 365, mind. 330 Tage vorhanden | F8 |
+
+- **Skalierung (F3):** Jede Reihe wird mit dem geometrischen Mittel von MC / Reihe über die 177 Monatswerte
+  multipliziert. Der Mittelwert von ln(MC / FV) ist dadurch null.
+- **Volumen in BTC (F8):** Die Reihen werden nicht wieder mit dem Preis multipliziert. Sie zeigen, was vom
+  Zusammenhang bleibt, wenn der Preis nicht im Fair Value steckt.
+
+## Fit und Kointegration
+
+Umsetzung in `scripts/03_long_run.py`, 177 Monatswerte. Lags nach AIC, höchstens 12 Monate (F22).
+
+- **Fit (T1), `fit.tex`:** R² = 1 − Summe(ln(MC / FV)²) / Summe((ln MC − Mittelwert)²) ohne neue Regression,
+  kann negativ sein. RMSE ist die Wurzel aus dem Mittel von ln(MC / FV)². Beides auch für Monatsveränderungen.
+- **Einheitswurzeln (F4), `unit_roots.tex`:** ADF, KPSS und Zivot-Andrews mit Konstante und Trend, dazu ADF
+  der Monatsveränderungen mit Konstante. KPSS kennt keine Auswahl nach AIC und nutzt die automatische
+  Bandbreite von statsmodels. Zivot-Andrews wählt die Lags einmal ohne Bruch und sucht den Bruch in den
+  mittleren 70 % der Stichprobe.
+- **Kointegration (T2, F5), `cointegration.tex`:** Johansen mit freier Konstante, Engle-Granger (ln MC auf ln FV)
+  und ADF auf ln(MC / FV). Beta stammt aus Johansen: ln MC = Konstante + Beta × ln FV. Johansen nutzt
+  mindestens einen Lag.
+- **Regel (F23):** Ein Test zählt auf dem 5-%-Niveau und nur bei positivem Zusammenhang, Johansen nur bei
+  genau einer Beziehung. Kriterium 2 ist erfüllt, wenn mindestens zwei der drei Tests bestanden sind.
+
 ## Tests zu Stock-to-Flow
 
 Umsetzung in `scripts/05_s2f.py` und `econometrics.py`, Einstellungen in `config.py`.
@@ -152,6 +184,7 @@ Umsetzung in `scripts/05_s2f.py` und `econometrics.py`, Einstellungen in `config
 - **Simulierter p-Wert (F21):** 2.000 Reihen ohne Bruch aus der Regression über alle Monate plus AR(1)-Fehler
   mit normalverteilten Schocks, `config.S2F_SEED` als fester Seed.
   p = (1 + Zahl der F-Werte, die mindestens so groß sind wie unserer) / 2.001.
+  Zum Vergleich mit je 10.000 Reihen und vorgegebener Persistenz (AR(1)-Koeffizient) von 0,95 und 0,98.
 
 ## Hinweise
 

@@ -1,0 +1,15 @@
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+ & \multicolumn{4}{c}{Johansen} & \multicolumn{2}{c}{Engle-Granger} & \multicolumn{2}{c}{ADF of ln(MC/FV)} & \multicolumn{2}{c}{Tests passed} \\
+ & Lags & r = 0 & r $\leq$ 1 & Beta & t & p & t & p & AIC & BIC \\
+\midrule
+NVT & 9 & 10.85 & 3.07 & 1.33 & -2.20 & 0.423 & -1.62 & 0.472 & 0 & 2 \\
+Velocity & 12 & 14.57 & 3.73 & 1.36 & -4.47 & 0.001 & -3.05 & 0.030 & 2 & 2 \\
+Metcalfe & 9 & 31.91 & 1.36 & -1.20 & -0.93 & 0.915 & -0.40 & 0.910 & 0 & 0 \\
+MVRV & 8 & 26.66 & 6.12 & 1.07 & -3.97 & 0.008 & -3.96 & 0.002 & 2 & 1 \\
+Placebo (365-day mean of MC) & 11 & 27.11 & 10.00 & 1.02 & -4.81 & $<$0.001 & -4.45 & $<$0.001 & 2 & 2 \\
+NVT (BTC volume) & 10 & 14.25 & 3.08 & -4.18 & -3.53 & 0.030 & -2.76 & 0.064 & 0 & 1 \\
+Velocity (BTC volume) & 12 & 15.03 & 3.54 & -4.84 & -3.85 & 0.011 & -2.36 & 0.153 & 0 & 0 \\
+5\% critical value &  & 15.49 & 3.84 &  &  &  &  &  &  &  \\
+\bottomrule
+\end{tabular}

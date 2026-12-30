@@ -9,5 +9,5 @@
 **Limits.**
 - The time trend is a benchmark, not an explanation. It also overshoots: in September 2026 it implies USD 5,537bn, while MC is USD 1,679bn.
 - SF moves mainly at halvings, and only two fall into the period after February 2019. The exponent of 1.58 therefore rests on very few events.
-- The simulated p-value assumes AR(1) errors. In side calculations it stays between 0.001 and 0.003 for other random seeds, but rises to 0.016 and 0.040 if the monthly persistence is set to 0.95 and 0.98 instead of the estimated 0.88.
+- The simulated p-value assumes AR(1) errors. The estimated monthly persistence is 0.88. If it is set to 0.95 or 0.98 instead, the p-value rises to 0.012 and 0.044 (10,000 simulations each). The hypothesis of no change is still rejected at the 5% level, but only narrowly in the second case.
 - The break date is the end of PlanB's sample. The test shows that the relationship differs before and after this date, not when exactly or why it changed.

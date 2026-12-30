@@ -88,7 +88,7 @@ def built():
     return runpy.run_path(str(config.ROOT / "scripts" / "02_build_panel.py"))["build"]()
 
 
-@pytest.mark.parametrize("col", ["fv_nvt", "fv_velocity", "fv_metcalfe"])
+@pytest.mark.parametrize("col", ["fv_nvt", "fv_velocity", "fv_metcalfe", *config.COMPARISONS])
 def test_mean_log_deviation_is_zero(built, col):
     """Im Monatspanel ist der Mittelwert von ln(MC / FV) null (F3)."""
     monthly = built.monthly
@@ -101,3 +101,15 @@ def test_both_panels_use_same_constants(built):
     daily, monthly = built.daily, built.monthly
     cols = ["fv_nvt", "fv_velocity", "fv_metcalfe", "fv_mvrv"]
     pd.testing.assert_frame_equal(daily.loc[monthly.index, cols], monthly[cols], check_freq=False)
+
+
+def test_btc_volume_removes_price():
+    """Konstantes Volumen in BTC bei steigendem Preis: Die Reihe in BTC ist konstant (F8)."""
+    days = pd.date_range("2020-01-01", periods=400, freq="D")
+    price = pd.Series(np.linspace(100, 900, 400), index=days)
+    panel = pd.DataFrame({"PriceUSD": price, "TxVolUSD": 7 * price, "CapMrktCurUSD": price})
+    panel.loc[days[-10], "TxVolUSD"] = np.nan
+    last = metrics.comparison_series(panel, 365, 330, 90, 81, 365, 330).iloc[-1]
+    assert last["fv_nvt_btc"] == pytest.approx(7)
+    assert last["fv_velocity_btc"] == pytest.approx(7 * 365)
+    assert last["fv_placebo"] == pytest.approx(price.iloc[-365:].mean())

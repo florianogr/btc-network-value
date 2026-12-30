@@ -127,6 +127,63 @@ def fair_values(
     )
 
 
+def comparison_series(
+    panel: pd.DataFrame,
+    placebo_window: int = 365,
+    placebo_min_days: int | None = None,
+    nvt_window: int = 90,
+    nvt_min_days: int | None = None,
+    velocity_window: int = 365,
+    velocity_min_days: int | None = None,
+) -> pd.DataFrame:
+    """Vergleichsreihen vor der Skalierung, Tagesdaten mit Vorlauf (F8, F24).
+
+    fv_placebo      = gleitendes Mittel der Marktkapitalisierung selbst (F24)
+    fv_nvt_btc      = gleitendes Tagesmittel des Volumens in BTC, Fenster wie NVT (F8)
+    fv_velocity_btc = Jahresvolumen in BTC, Fenster wie Velocity (F8)
+
+    Volumen in BTC = Tagesvolumen in USD / Tagespreis. Der Preis steckt dann nicht mehr im
+    Fair Value.
+    """
+    btc_volume = (panel["TxVolUSD"] / panel["PriceUSD"]).rename("TxVolBTC")
+    annual = _rolling_daily_mean(btc_volume, velocity_window, velocity_min_days) * 365
+    return pd.DataFrame(
+        {
+            "fv_placebo": _rolling_daily_mean(
+                panel["CapMrktCurUSD"], placebo_window, placebo_min_days
+            ),
+            "fv_nvt_btc": _rolling_daily_mean(btc_volume, nvt_window, nvt_min_days),
+            "fv_velocity_btc": annual,
+        }
+    )
+
+
+def scale_factors(market_cap: pd.Series, series: pd.DataFrame) -> pd.Series:
+    """Geometrisches Mittel von MC / Reihe je Spalte über die Monatswerte der Stichprobe (F3).
+
+    Mit Reihe x Faktor als Fair Value ist der Mittelwert von ln(MC/FV) null.
+    """
+    return series.rdiv(market_cap, axis=0).apply(geometric_mean)
+
+
+def fit_statistics(market_cap: pd.Series, fair_value: pd.Series) -> dict[str, float]:
+    """R² und RMSE von ln(MC/FV) im Niveau und in Monatsveränderungen (T1).
+
+    R² = 1 - Summe(ln(MC/FV)²) / Summe((ln MC - Mittelwert)²), ohne neue Regression.
+    Negativ heißt: Der Fair Value passt schlechter als der Mittelwert von ln MC.
+    """
+    ln_mc = np.log(market_cap)
+    deviation = ln_mc - np.log(fair_value)
+
+    def r2_rmse(y: pd.Series, error: pd.Series) -> tuple[float, float]:
+        r2 = 1 - (error**2).sum() / ((y - y.mean()) ** 2).sum()
+        return r2, np.sqrt((error**2).mean())
+
+    r2, rmse = r2_rmse(ln_mc, deviation)
+    r2_change, rmse_change = r2_rmse(ln_mc.diff().dropna(), deviation.diff().dropna())
+    return {"r2": r2, "rmse": rmse, "r2_change": r2_change, "rmse_change": rmse_change}
+
+
 def log(series: pd.Series) -> pd.Series:
     """Natürlicher Logarithmus, nicht-positive Werte werden zu NaN."""
     return np.log(series.where(series > 0))

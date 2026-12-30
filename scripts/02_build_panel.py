@@ -93,6 +93,23 @@ def build() -> Panels:
         )
     )
 
+    # Vergleichsreihen, skaliert mit den Monatswerten der Stichprobe wie die Fair Values (F3)
+    comparisons = metrics.comparison_series(
+        panel,
+        config.PLACEBO_WINDOW,
+        config.PLACEBO_MIN_DAYS,
+        config.NVT_WINDOW,
+        config.NVT_MIN_DAYS,
+        config.VELOCITY_WINDOW,
+        config.VELOCITY_MIN_DAYS,
+    )
+    in_sample = slice(config.SAMPLE_START, config.SAMPLE_END)
+    scale = metrics.scale_factors(
+        to_monthly(panel.loc[in_sample, ["CapMrktCurUSD"]])["CapMrktCurUSD"],
+        to_monthly(comparisons.loc[in_sample]),
+    )
+    panel = panel.join(comparisons * scale)
+
     s2f, s2f_params = build_s2f(panel)
 
     panel = panel.loc[config.SAMPLE_START : config.SAMPLE_END]

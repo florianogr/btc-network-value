@@ -1,36 +1,99 @@
 """Ökonometrische Bausteine: Einheitswurzeltests, Kointegration, VECM, Granger, OOS-R², S2F."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from numpy.exceptions import ComplexWarning
 from statsmodels.stats.stattools import durbin_watson
-from statsmodels.tsa.stattools import adfuller, grangercausalitytests, kpss
-from statsmodels.tsa.vector_ar.vecm import VECM, coint_johansen
+from statsmodels.tools.sm_exceptions import InterpolationWarning
+from statsmodels.tsa.stattools import adfuller, coint, grangercausalitytests, kpss, zivot_andrews
+from statsmodels.tsa.vector_ar.vecm import VECM, coint_johansen, select_order
 
 
-def unit_root_table(df: pd.DataFrame) -> pd.DataFrame:
-    """ADF (H0: Einheitswurzel) und KPSS (H0: Stationarität) für jede Spalte."""
-    rows = {}
-    for col in df.columns:
-        x = df[col].dropna()
-        adf_stat, adf_p, *_ = adfuller(x, autolag="AIC", result_object=False)
-        kpss_stat, kpss_p, *_ = kpss(x, regression="c", nlags="auto", result_object=False)
-        rows[col] = {
-            "ADF": adf_stat,
-            "ADF p": adf_p,
-            "KPSS": kpss_stat,
-            "KPSS p": kpss_p,
-        }
-    return pd.DataFrame(rows).T
+def unit_root_tests(x: pd.Series, max_lags: int) -> dict:
+    """Einheitswurzeltests einer Reihe, Lags nach AIC (F4, F22).
+
+    ADF und Zivot-Andrews: H0 Einheitswurzel. KPSS: H0 (Trend-)Stationarität. Niveau jeweils mit
+    Konstante und Trend, Zivot-Andrews mit Bruch in beiden, Veränderungen mit Konstante.
+    KPSS kennt keine AIC-Auswahl und nutzt die automatische Bandbreite von statsmodels. Seine
+    p-Werte sind nur zwischen 0,01 und 0,10 tabelliert.
+    """
+    adf_t, adf_p, *_ = adfuller(x, max_lags, "ct", "AIC", result_object=False)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", InterpolationWarning)
+        kpss_stat, kpss_p, *_ = kpss(x, regression="ct", nlags="auto", result_object=False)
+    za_t, za_p, _, _, za_break = zivot_andrews(x, maxlag=max_lags, regression="ct", autolag="AIC")
+    diff_t, diff_p, *_ = adfuller(x.diff().dropna(), max_lags, "c", "AIC", result_object=False)
+    return {
+        "adf": adf_t,
+        "adf_p": adf_p,
+        "kpss": kpss_stat,
+        "kpss_p": kpss_p,
+        "za": za_t,
+        "za_p": za_p,
+        "za_break": x.index[za_break],
+        "adf_diff": diff_t,
+        "adf_diff_p": diff_p,
+    }
 
 
-def johansen(df: pd.DataFrame, det_order: int = 0, k_ar_diff: int = 1) -> pd.DataFrame:
-    """Johansen-Trace-Test mit 5 %-kritischen Werten."""
-    res = coint_johansen(df.dropna(), det_order, k_ar_diff)
-    return pd.DataFrame(
-        {"Trace": res.lr1, "5% crit.": res.cvt[:, 1]},
-        index=[f"r <= {i}" for i in range(len(res.lr1))],
+def cointegration_tests(
+    ln_mc: pd.Series,
+    ln_fv: pd.Series,
+    max_lags: int,
+    criterion: str = "aic",
+    significance: float = 0.05,
+) -> dict:
+    """Drei Tests auf eine langfristige Beziehung von ln MC und ln FV (T2, F5, F22, F23).
+
+    - Johansen mit freier Konstante, Trace-Test mit 5-%-Werten. Bestanden nur bei genau einer
+      Beziehung und beta > 0 in ln MC = Konstante + beta ln FV. Mindestens ein Lag, weil
+      coint_johansen mit k_ar_diff=0 das Niveau von t statt t-1 nutzt.
+    - Engle-Granger: ln MC auf ln FV mit Konstante. Bestanden nur bei positiver Steigung.
+    - ADF auf ln(MC/FV) mit Konstante. Unterstellt beta = 1, also immer einen positiven
+      Zusammenhang.
+
+    `criterion` ("aic" oder "bic") wählt die Lags in allen drei Tests.
+    """
+    df = pd.DataFrame({"mc": ln_mc, "fv": ln_fv})
+    order = select_order(df.to_numpy(), maxlags=max_lags, deterministic="co")
+    lags = max(1, int(getattr(order, criterion)))
+    with warnings.catch_warnings():
+        # statsmodels rechnet intern komplex, die Eigenwerte sind hier reell
+        warnings.simplefilter("ignore", ComplexWarning)
+        joh = coint_johansen(df, det_order=0, k_ar_diff=lags)
+    if np.abs(np.imag(joh.eig)).max() > 1e-10:
+        raise ValueError("Johansen: komplexe Eigenwerte")
+    beta = float(np.real(-joh.evec[1, 0] / joh.evec[0, 0]))
+    one_relation = joh.lr1[0] > joh.cvt[0, 1] and joh.lr1[1] <= joh.cvt[1, 1]
+
+    eg_t, eg_p, _ = coint(df["mc"], df["fv"], trend="c", maxlag=max_lags, autolag=criterion)
+    eg_slope = np.polyfit(df["fv"], df["mc"], 1)[0]
+    adf_t, adf_p, *_ = adfuller(
+        df["mc"] - df["fv"], max_lags, "c", criterion.upper(), result_object=False
     )
+    passed = {
+        "johansen": bool(one_relation and beta > 0),
+        "engle_granger": bool(eg_p < significance and eg_slope > 0),
+        "adf": bool(adf_p < significance),
+    }
+    return {
+        "lags": lags,
+        "trace0": joh.lr1[0],
+        "trace1": joh.lr1[1],
+        "crit0": joh.cvt[0, 1],
+        "crit1": joh.cvt[1, 1],
+        "beta": beta,
+        "eg": eg_t,
+        "eg_p": eg_p,
+        "eg_slope": eg_slope,
+        "adf": adf_t,
+        "adf_p": adf_p,
+        "passed": passed,
+        "n_passed": int(sum(passed.values())),
+    }
 
 
 def fit_log_mc(market_cap: pd.Series, x: pd.Series, end: pd.Timestamp, hac_lags: int):
@@ -91,13 +154,19 @@ def simulate_ar1(
 
 
 def simulated_break_test(
-    y: pd.Series, x: pd.Series, end: pd.Timestamp, hac_lags: int, simulations: int, seed: int
+    y: pd.Series,
+    x: pd.Series,
+    end: pd.Timestamp,
+    hac_lags: int,
+    simulations: int,
+    seed: int,
+    rho: float | None = None,
 ) -> dict[str, float]:
     """Test auf einen Bruch in Konstante und Steigung nach `end`, p-Wert durch Simulation (F21).
 
     Unter der Nullhypothese gilt y = a + b x + u ohne Bruch, u folgt einem AR(1)-Prozess.
-    rho kommt aus der OLS-Regression der Residuen auf ihren Vormonat, die Schocks sind
-    normalverteilt und u startet in der stationären Verteilung.
+    rho kommt aus der OLS-Regression der Residuen auf ihren Vormonat, außer es ist
+    vorgegeben. Die Schocks sind normalverteilt und u startet in der stationären Verteilung.
     p = (1 + Zahl der simulierten F-Werte >= F) / (1 + simulations)
     """
     after = np.asarray(y.index > end)
@@ -107,7 +176,8 @@ def simulated_break_test(
 
     no_break = sm.OLS(y_values, sm.add_constant(x_values)).fit()
     u = no_break.resid
-    rho = (u[1:] @ u[:-1]) / (u[:-1] @ u[:-1])
+    if rho is None:
+        rho = (u[1:] @ u[:-1]) / (u[:-1] @ u[:-1])
     if abs(rho) >= 1:
         raise ValueError(f"AR(1)-Koeffizient {rho:.3f} ist nicht stationär")
     sigma = np.std(u[1:] - rho * u[:-1])

@@ -44,6 +44,9 @@ VELOCITY_WINDOW = 365
 VELOCITY_MIN_DAYS = 330  # 90 % des Fensters
 # Metcalfe: gleitender Mittelwert der aktiven Adressen, glättet das Wochenendmuster (F18)
 ADDRESS_WINDOW = 30
+# Placebo: gleitender Mittelwert der Marktkapitalisierung selbst (F24)
+PLACEBO_WINDOW = 365
+PLACEBO_MIN_DAYS = 330  # 90 % des Fensters
 # Stichtag für die Handrechnung des NVT Signals (checks/nvt_<Datum>.csv)
 NVT_CHECK_DATE = pd.Timestamp("2020-12-31")
 
@@ -55,6 +58,8 @@ S2F_HAC_LAGS = 12  # Newey-West-Lags in Monaten (F19)
 # Placebo und Strukturbruch (F20, F21)
 GENESIS_DATE = pd.Timestamp("2009-01-03")  # erster Block, Nullpunkt für ln(Tage)
 S2F_SIMULATIONS = 2_000  # simulierte Reihen ohne Bruch
+S2F_PERSISTENCE = (0.95, 0.98)  # vorgegebene AR(1)-Koeffizienten zum Vergleich
+S2F_PERSISTENCE_SIMULATIONS = 10_000
 S2F_SEED = 20190228  # fester Seed, damit der p-Wert reproduzierbar ist
 # Veröffentlichte Werte zum Vergleich in s2f_replication.tex
 PLANB_2019 = {
@@ -78,6 +83,20 @@ METHODS = {
 }
 # Methoden, deren Schätzung vor dem Ende der Stichprobe aufhört: senkrechte Linie im Diagramm
 METHODS_FIT_END = {"fv_s2f": S2F_FIT_END}
+
+# Vergleichsreihen für die Tests, keine Methoden: erscheinen nicht in den Abbildungen (F8, F24)
+COMPARISONS = {
+    "fv_placebo": "Placebo (365-day mean of MC)",
+    "fv_nvt_btc": "NVT (BTC volume)",
+    "fv_velocity_btc": "Velocity (BTC volume)",
+}
+
+# --- Fit und Kointegration ----------------------------------------------------
+MAX_LAGS = 12  # höchste Lag-Zahl in Monaten, Auswahl nach AIC (F22)
+SIGNIFICANCE = 0.05  # Testniveau (F23)
+MIN_TESTS_PASSED = 2  # so viele der drei Tests müssen bestanden sein (F23)
+# Stock-to-Flow fehlt hier, seine Schätzung ist in 05_s2f.py getestet
+COINTEGRATION_METHODS = ["fv_nvt", "fv_velocity", "fv_metcalfe", "fv_mvrv"]
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [

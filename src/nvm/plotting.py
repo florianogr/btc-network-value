@@ -103,13 +103,24 @@ def save_figure(fig, name: str) -> None:
     plt.close(fig)
 
 
+def format_p(p: float, lower: float = 0.001, upper: float = 1.0) -> str:
+    """p-Wert für Tabellen. `lower` und `upper` sind die Grenzen, ab denen "<" oder ">" steht."""
+    if p < lower or (p == lower and lower >= 0.01):
+        return f"<{lower:g}"
+    if p >= upper:
+        return f">{upper:.2f}"
+    return f"{p:.3f}"
+
+
 def save_table(df: pd.DataFrame, name: str, float_format: str = "%.3f", **kwargs) -> None:
     """Speichert nach output/tables/<name>.tex. Sonderzeichen wie % und <= werden LaTeX-tauglich."""
     config.TABLES_DIR.mkdir(parents=True, exist_ok=True)
     kwargs.setdefault("escape", True)
     tex = df.to_latex(float_format=float_format, **kwargs)
-    # "<" erscheint in der LaTeX-Standardkodierung im Text als "¡"
-    tex = tex.replace("<=", r"$\leq$").replace("<", "$<$").replace("R²", "$R^2$")
+    # "<" und ">" erscheinen in der LaTeX-Standardkodierung im Text als "¡" und "¿"
+    tex = (
+        tex.replace("<=", r"$\leq$").replace("<", "$<$").replace(">", "$>$").replace("R²", "$R^2$")
+    )
     (config.TABLES_DIR / f"{name}.tex").write_text(tex, encoding="utf-8")
 
 
