@@ -33,13 +33,15 @@ data/processed/          panel_daily, panel_monthly, panel_s2f (.parquet, wird e
 src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum, Methoden (METHODS)
 src/nvm/data.py          Download + Laden
 src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values, Vergleichsreihen, Fit
-src/nvm/econometrics.py  Einheitswurzeln, Kointegration, VECM, Granger, OOS-R², S2F-Schätzung und Bruchtest
+src/nvm/econometrics.py  Einheitswurzeln, Kointegration, Granger (Toda-Yamamoto), VECM, Bounds-Test, OOS-R²,
+                         S2F-Schätzung und Bruchtest
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
 scripts/                 01_download, 02_build_panel,
                          03_long_run (Fit, Einheitswurzeln, Kointegration), 04_prediction,
-                         05_s2f (Nachbau, Placebo, Strukturbruch), 06_figures (Marktwert und Fair Values), run_all
+                         05_s2f (Nachbau, Placebo, Strukturbruch), 06_figures (Marktwert und Fair Values),
+                         07_dynamics (wer folgt wem: Granger, VECM, Bounds-Test), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
-tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow- und Kointegrationstests, Ausgaben
+tests/                   pytest-Tests der Kennzahlen, Fair Values, Stock-to-Flow-, Kointegrations- und Granger-Tests, Ausgaben
 checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
 notes/                   Ergebnisnotizen auf Englisch, eine je Arbeitsschritt
 output/                  figures/ und tables/ für Overleaf
@@ -87,7 +89,14 @@ Die Dateinamen bleiben stabil, bei Änderungen also nur ersetzen.
 
 ```latex
 \includegraphics{figures/nvt.pdf}
-\input{tables/cointegration.tex}
+\input{tables/bounds.tex}
+```
+
+`cointegration.tex` und `dynamics.tex` sind breit und passen nur mit kleiner Schrift und engeren Spalten
+auf die Seite, für `vecm.tex` genügt `\small`:
+
+```latex
+{\footnotesize\setlength{\tabcolsep}{3pt}\input{tables/cointegration.tex}}
 ```
 
 ## Termine

@@ -93,10 +93,21 @@ COMPARISONS = {
 
 # --- Fit und Kointegration ----------------------------------------------------
 MAX_LAGS = 12  # höchste Lag-Zahl in Monaten, Auswahl nach AIC (F22)
-SIGNIFICANCE = 0.05  # Testniveau (F23)
-MIN_TESTS_PASSED = 2  # so viele der drei Tests müssen bestanden sein (F23)
+SIGNIFICANCE = 0.05  # Testniveau (F5)
+MIN_TESTS_PASSED = 2  # so viele der drei Tests müssen bestanden sein (F5)
 # Stock-to-Flow fehlt hier, seine Schätzung ist in 05_s2f.py getestet
 COINTEGRATION_METHODS = ["fv_nvt", "fv_velocity", "fv_metcalfe", "fv_mvrv"]
+# Alle Reihen in den Tests: die vier Methoden und die Vergleichsreihen, Spalte -> Titel
+TEST_SERIES = {col: METHODS[col] for col in COINTEGRATION_METHODS} | COMPARISONS
+
+# --- Wer folgt wem (Kriterium 3) ------------------------------------------------
+EXTRA_LAGS = 1  # zusätzliche, nicht getestete Lags nach Toda-Yamamoto (F25)
+BOOTSTRAP_DRAWS = 10_000  # Ziehungen im Wild Bootstrap (F25, F26)
+BOOTSTRAP_SEED = 20260930  # fester Seed, damit die p-Werte reproduzierbar sind
+# Bounds-Test: 5-%-Grenzen für einen Regressor und freie Konstante, Fall 3 (F27).
+# statsmodels zählt ln MC als Regressor mit und nimmt deshalb die Grenzen für zwei.
+BOUNDS_LOWER = 4.94
+BOUNDS_UPPER = 5.73
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [

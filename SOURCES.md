@@ -168,8 +168,29 @@ Umsetzung in `scripts/03_long_run.py`, 177 Monatswerte. Lags nach AIC, höchsten
 - **Kointegration (T2, F5), `cointegration.tex`:** Johansen mit freier Konstante, Engle-Granger (ln MC auf ln FV)
   und ADF auf ln(MC / FV). Beta stammt aus Johansen: ln MC = Konstante + Beta × ln FV. Johansen nutzt
   mindestens einen Lag.
-- **Regel (F23):** Ein Test zählt auf dem 5-%-Niveau und nur bei positivem Zusammenhang, Johansen nur bei
-  genau einer Beziehung. Kriterium 2 ist erfüllt, wenn mindestens zwei der drei Tests bestanden sind.
+- **Regel (F5, F23):** Kriterium 2 ist erfüllt, wenn mindestens zwei der drei Tests auf dem 5-%-Niveau
+  bestanden sind (F5). Ein Test zählt nur bei positivem Zusammenhang, Johansen nur bei genau einer
+  Beziehung (F23).
+
+## Wer folgt wem
+
+Umsetzung in `scripts/07_dynamics.py`, 177 Monatswerte, vier Methoden ohne Stock-to-Flow und die drei
+Vergleichsreihen (`config.TEST_SERIES`). Lags höchstens 12 Monate (F22).
+
+- **Granger nach Toda-Yamamoto (T3, F25), `dynamics.tex`:** VAR in ln MC und ln FV in Niveaus mit Konstante,
+  p nach AIC (zum Vergleich BIC), mindestens 1. Geschätzt mit p + 1 Lags, der F-Test prüft nur die ersten p
+  Lags der anderen Reihe.
+- **Wild Bootstrap (F25, F26):** Die Residuen der Regression ohne die getesteten Regressoren bekommen in jedem
+  Monat ein zufälliges Vorzeichen, die Regressoren bleiben fest. 10.000 Ziehungen, `config.BOOTSTRAP_SEED`
+  als fester Seed. p = (1 + Zahl der F-Werte, die mindestens so groß sind wie unserer) / 10.001.
+- **VECM (F26), `vecm.tex`:** nur für Reihen, die Kriterium 2 mit AIC erfüllen, mit den Lags aus Johansen und
+  freier Konstante. Beta aus dem VECM und zum Vergleich 1. Alpha aus OLS der Veränderung auf Konstante,
+  ln MC − Beta × ln FV im Vormonat und die Lags beider Veränderungen. Alpha der MC negativ: Der Markt
+  korrigiert. Alpha der Kennzahl positiv: Die Kennzahl korrigiert.
+- **Bounds-Test (F4, F27), `bounds.tex`:** ARDL von ln MC auf ln FV mit freier Konstante (Fall 3), Lags beider
+  Reihen nach AIC, mindestens je 1. Grenzen 4,94 und 5,73 (5 %, ein Regressor) aus Pesaran, Shin und Smith (2001).
+  `bounds_test` in statsmodels nimmt bei einem Regressor die Grenzen für zwei, deshalb wird nur der F-Wert
+  übernommen.
 
 ## Tests zu Stock-to-Flow
 

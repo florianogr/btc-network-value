@@ -22,10 +22,11 @@
 
 **Placebo.** The placebo is the 365-day mean of MC itself and contains no information about the network. Still, it has the highest R² in levels and passes as many tests as Velocity. Meeting both criteria is therefore not enough to show that a method captures fundamental value. MVRV is open to a similar objection, because realized cap values each coin at the price of its last move.
 
-**BTC volume.** Volume in USD is volume in BTC times the price, so the price enters the NVT and Velocity fair values directly. With volume in BTC, R² falls from 0.96 to -0.26, the estimated relationship turns negative and criterion 2 is not met. The good results of NVT and Velocity thus appear to come from the price, not from network use.
+**BTC volume.** Volume in USD is volume in BTC times the price, so the price enters the NVT and Velocity fair values directly. The number of BTC moved per day fell from about 245,000 (2012 average) to about 92,000 (average of January to September 2026), while MC rose strongly. With volume in BTC, R² falls from 0.96 to -0.26, the estimated relationship turns negative and criterion 2 is not met. The good results of NVT and Velocity thus appear to come from the price, not from network use.
 
 **Limits.**
-- Cointegration tests assume a unit root in levels but not in changes. This is not clear here: for ln MC and the MVRV fair value, ADF rejects a unit root in levels while KPSS rejects trend stationarity.
+- A failed test is not evidence against a relationship. With 177 months, the tests easily miss a slow adjustment.
+- Cointegration tests assume a unit root in levels but not in changes. This is not clear here: for ln MC and the MVRV fair value, ADF rejects a unit root in levels while KPSS rejects trend stationarity. For the MVRV fair value, ADF does not reject a unit root in changes either (p = 0.114).
 - Johansen passes for no series. For MVRV and the placebo it rejects both r = 0 and r ≤ 1, which does not count under our rule.
 - Results for NVT and MVRV depend on the lag choice.
 - Zivot-Andrews places a break in ln MC in March 2017, but the cointegration tests assume a constant relationship.

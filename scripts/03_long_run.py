@@ -50,11 +50,10 @@ def unit_root_table(panel: pd.DataFrame) -> pd.DataFrame:
 
 
 def cointegration_table(panel: pd.DataFrame) -> pd.DataFrame:
-    """Johansen, Engle-Granger und ADF auf ln(MC/FV), Zahl der bestandenen Tests (T2, F23)."""
-    names = {col: config.METHODS[col] for col in config.COINTEGRATION_METHODS}
+    """Johansen, Engle-Granger und ADF auf ln(MC/FV), Zahl der bestandenen Tests (T2, F5, F23)."""
     ln_mc = np.log(panel["CapMrktCurUSD"])
     rows = {}
-    for col, name in (names | config.COMPARISONS).items():
+    for col, name in config.TEST_SERIES.items():
         aic, bic = (
             econometrics.cointegration_tests(
                 ln_mc, np.log(panel[col]), config.MAX_LAGS, criterion, config.SIGNIFICANCE
@@ -96,7 +95,6 @@ def main() -> None:
             column_format="l" + "r" * df.shape[1],
             multicolumn_format="c",
         )
-    # TODO: VECM schätzen, Anpassungskoeffizienten tabellieren, Abbildungen
 
 
 if __name__ == "__main__":

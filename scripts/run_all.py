@@ -14,6 +14,7 @@ STEPS = [
     "04_prediction.py",
     "05_s2f.py",
     "06_figures.py",
+    "07_dynamics.py",
 ]
 
 

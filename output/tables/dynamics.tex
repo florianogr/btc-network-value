@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrll}
+\toprule
+ & \multicolumn{2}{c}{Lags} & \multicolumn{2}{c}{p-value (AIC)} & \multicolumn{2}{c}{Result (5\% level)} \\
+ & AIC & BIC & MC to metric & Metric to MC & AIC & BIC \\
+\midrule
+NVT & 10 & 2 & $<$0.001 & 0.077 & metric follows MC & metric follows MC \\
+Velocity & 12 & 2 & $<$0.001 & 0.061 & metric follows MC & metric follows MC \\
+Metcalfe & 10 & 1 & 0.057 & 0.232 & none & metric follows MC \\
+MVRV & 9 & 2 & $<$0.001 & 0.221 & metric follows MC & metric follows MC \\
+Placebo (365-day mean of MC) & 12 & 2 & $<$0.001 & 0.090 & metric follows MC & both \\
+NVT (BTC volume) & 11 & 2 & 0.011 & 0.680 & metric follows MC & none \\
+Velocity (BTC volume) & 12 & 2 & 0.029 & 0.058 & metric follows MC & none \\
+\bottomrule
+\end{tabular}

@@ -1,4 +1,6 @@
-"""Ökonometrische Bausteine: Einheitswurzeltests, Kointegration, VECM, Granger, OOS-R², S2F."""
+"""Ökonometrische Bausteine: Einheitswurzeltests, Kointegration, Granger, VECM, Bounds-Test,
+OOS-R², S2F.
+"""
 
 import warnings
 
@@ -8,7 +10,9 @@ import statsmodels.api as sm
 from numpy.exceptions import ComplexWarning
 from statsmodels.stats.stattools import durbin_watson
 from statsmodels.tools.sm_exceptions import InterpolationWarning
-from statsmodels.tsa.stattools import adfuller, coint, grangercausalitytests, kpss, zivot_andrews
+from statsmodels.tsa.ardl import UECM, ardl_select_order
+from statsmodels.tsa.stattools import adfuller, coint, kpss, zivot_andrews
+from statsmodels.tsa.vector_ar.var_model import VAR
 from statsmodels.tsa.vector_ar.vecm import VECM, coint_johansen, select_order
 
 
@@ -199,19 +203,141 @@ def simulated_break_test(
     }
 
 
-def fit_vecm(df: pd.DataFrame, k_ar_diff: int = 1, coint_rank: int = 1, deterministic="ci"):
-    """Schätzt ein VECM und gibt das statsmodels-Ergebnis zurück."""
+def lag_matrix(df: pd.DataFrame, lags: int) -> pd.DataFrame:
+    """Lags 1 bis `lags` aller Spalten, Spaltennamen "<Spalte>.L<Lag>"."""
+    return pd.DataFrame({f"{c}.L{i}": df[c].shift(i) for c in df for i in range(1, lags + 1)})
+
+
+def wild_bootstrap_test(
+    y: pd.Series, restricted: pd.DataFrame, tested: pd.DataFrame, draws: int, seed: int
+) -> dict[str, float]:
+    """F-Test, ob die Koeffizienten von `tested` null sind, p-Wert mit Wild Bootstrap (F25, F26).
+
+    Unter H0 erklären nur die Regressoren in `restricted` die Reihe y. Jede Ziehung gibt den
+    Residuen dieser Regression in jedem Monat ein zufälliges Vorzeichen, die Regressoren bleiben
+    fest. Unterschiedlich starke Schwankungen über die Zeit bleiben so erhalten.
+    p = (1 + Zahl der gezogenen F-Werte >= F) / (1 + draws)
+    """
+    y_values = y.to_numpy(dtype=float)
+    x0 = restricted.to_numpy(dtype=float)
+    x1 = np.column_stack([x0, tested.to_numpy(dtype=float)])
+    if np.linalg.matrix_rank(x1) < x1.shape[1]:
+        raise ValueError("Regressoren sind linear abhängig")
+    q0, q1 = np.linalg.qr(x0)[0], np.linalg.qr(x1)[0]
+    n_tested, df_resid = x1.shape[1] - x0.shape[1], len(y_values) - x1.shape[1]
+
+    def f_values(u: np.ndarray) -> np.ndarray:
+        total = (u**2).sum(axis=1)
+        ssr0 = total - ((u @ q0) ** 2).sum(axis=1)
+        ssr1 = total - ((u @ q1) ** 2).sum(axis=1)
+        return ((ssr0 - ssr1) / n_tested) / (ssr1 / df_resid)
+
+    # Der angepasste Wert liegt im Raum von x0 und ändert F nicht, die Residuen genügen
+    resid = y_values - q0 @ (q0.T @ y_values)
+    f_value = f_values(resid[None, :])[0]
+    signs = np.random.default_rng(seed).choice([-1.0, 1.0], size=(draws, len(resid)))
+    exceed = int((f_values(resid * signs) >= f_value).sum())
+    return {"f": float(f_value), "p": (1 + exceed) / (1 + draws)}
+
+
+def toda_yamamoto(
+    ln_mc: pd.Series,
+    ln_fv: pd.Series,
+    max_lags: int,
+    extra_lags: int,
+    draws: int,
+    seed: int,
+    criterion: str = "aic",
+    significance: float = 0.05,
+) -> dict:
+    """Granger-Test nach Toda und Yamamoto in beide Richtungen (T3, F25).
+
+    VAR in Niveaus mit Konstante. `criterion` wählt p (mindestens 1), geschätzt wird mit
+    p + extra_lags Lags, getestet werden nur die ersten p Lags der anderen Reihe.
+    """
+    df = pd.DataFrame({"mc": ln_mc, "fv": ln_fv})
+    order = VAR(df.to_numpy()).select_order(max_lags, trend="c")
+    lags = max(1, int(getattr(order, criterion)))
+    x = lag_matrix(df, lags + extra_lags).dropna()
+    x.insert(0, "const", 1.0)
+
+    def test(cause: str, effect: str) -> dict[str, float]:
+        tested = [f"{cause}.L{i}" for i in range(1, lags + 1)]
+        restricted = x[[c for c in x.columns if c not in tested]]
+        return wild_bootstrap_test(df.loc[x.index, effect], restricted, x[tested], draws, seed)
+
+    mc_to_fv, fv_to_mc = test("mc", "fv"), test("fv", "mc")
+    result = {
+        (True, False): "metric follows MC",
+        (False, True): "MC follows metric",
+        (True, True): "both",
+        (False, False): "none",
+    }[mc_to_fv["p"] < significance, fv_to_mc["p"] < significance]
+    return {"lags": lags, "mc_to_fv": mc_to_fv, "fv_to_mc": fv_to_mc, "result": result}
+
+
+def fit_vecm(df: pd.DataFrame, k_ar_diff: int = 1, coint_rank: int = 1, deterministic="co"):
+    """Schätzt ein VECM mit freier Konstante (F4) und gibt das statsmodels-Ergebnis zurück."""
     return VECM(
         df.dropna(), k_ar_diff=k_ar_diff, coint_rank=coint_rank, deterministic=deterministic
     ).fit()
 
 
-def granger(df: pd.DataFrame, cause: str, effect: str, maxlag: int = 4) -> pd.DataFrame:
-    """Granger-Kausalität von `cause` auf `effect` (F-Test je Lag)."""
-    res = grangercausalitytests(df[[effect, cause]].dropna(), maxlag=maxlag, verbose=False)
-    return pd.DataFrame(
-        {lag: {"F": r[0]["ssr_ftest"][0], "p": r[0]["ssr_ftest"][1]} for lag, r in res.items()}
-    ).T.rename_axis("Lag")
+def vecm_beta(ln_mc: pd.Series, ln_fv: pd.Series, lags: int) -> float:
+    """Beta in ln MC = Konstante + Beta ln FV aus dem VECM (F26)."""
+    df = pd.DataFrame({"mc": ln_mc, "fv": ln_fv}).reset_index(drop=True)
+    vector = fit_vecm(df, k_ar_diff=lags).beta[:, 0]
+    return float(-vector[1] / vector[0])
+
+
+def adjustment(
+    ln_mc: pd.Series, ln_fv: pd.Series, beta: float, lags: int, draws: int, seed: int
+) -> dict[str, dict[str, float]]:
+    """Anpassung alpha von ln MC ("mc") und ln FV ("fv") an die Abweichung des Vormonats (F26).
+
+    OLS der Veränderung auf Konstante, ln MC - beta ln FV im Vormonat und `lags` Lags beider
+    Veränderungen. Zweiseitiger p-Wert mit Wild Bootstrap unter alpha = 0 (F = t²).
+    alpha < 0 bei ln MC: Der Markt korrigiert. alpha > 0 bei ln FV: Die Kennzahl korrigiert.
+    """
+    df = pd.DataFrame({"mc": ln_mc, "fv": ln_fv})
+    changes = df.diff()
+    x = lag_matrix(changes, lags)
+    x.insert(0, "const", 1.0)
+    x["deviation"] = (df["mc"] - beta * df["fv"]).shift(1)
+    x = x.dropna()
+    restricted = x.drop(columns="deviation")
+    out = {}
+    for col in df:
+        y = changes.loc[x.index, col]
+        coef = np.linalg.lstsq(x.to_numpy(), y.to_numpy(), rcond=None)[0]
+        test = wild_bootstrap_test(y, restricted, x[["deviation"]], draws, seed)
+        out[col] = {"alpha": float(coef[-1])} | test
+    return out
+
+
+def bounds_test(
+    ln_mc: pd.Series, ln_fv: pd.Series, max_lags: int, lower: float, upper: float
+) -> dict:
+    """ARDL-Bounds-Test von ln MC auf ln FV mit freier Konstante, Fall 3 (F4, F27).
+
+    Lags beider Reihen nach AIC, mindestens je einer, damit beide Niveaus des Vormonats im
+    Modell stehen. `lower` und `upper` sind die Grenzen des F-Werts.
+    """
+    df = pd.DataFrame({"mc": ln_mc, "fv": ln_fv}).reset_index(drop=True)
+    mc, fv = df["mc"], df[["fv"]]
+    order = ardl_select_order(mc, max_lags, fv, max_lags, trend="c", ic="aic").model
+    lags_mc = max(order.ar_lags or [1])
+    lags_fv = max(1, *order.dl_lags.get("fv", [1]))
+    res = UECM(mc, lags_mc, fv, {"fv": lags_fv}, trend="c").fit()
+    f_value = float(res.bounds_test(case=3).statistic)
+    result = "yes" if f_value > upper else "no" if f_value < lower else "inconclusive"
+    return {
+        "lags_mc": lags_mc,
+        "lags_fv": lags_fv,
+        "f": f_value,
+        "beta": float(-res.params["fv.L1"] / res.params["mc.L1"]),
+        "result": result,
+    }
 
 
 def oos_r2(actual: pd.Series, forecast: pd.Series, benchmark: pd.Series) -> float:
