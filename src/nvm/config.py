@@ -15,6 +15,7 @@ RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 FIGURES_DIR = ROOT / "output" / "figures"
 TABLES_DIR = ROOT / "output" / "tables"
+CHECKS_DIR = ROOT / "checks"
 
 # --- Datenstand --------------------------------------------------------------
 # Eingefrorener Download. Ordner data/raw/<SNAPSHOT_DATE>/ wird nie bearbeitet.
@@ -40,6 +41,10 @@ NVT_MIN_DAYS = 81  # 90 % des Fensters
 # Velocity (Quantitätstheorie): Jahresvolumen / Market Cap, Jahresvolumen = 365-Tage-Mittel x 365
 VELOCITY_WINDOW = 365
 VELOCITY_MIN_DAYS = 330  # 90 % des Fensters
+# Metcalfe: gleitender Mittelwert der aktiven Adressen, glättet das Wochenendmuster (F18)
+ADDRESS_WINDOW = 30
+# Stichtag für die Handrechnung des NVT Signals (checks/nvt_<Datum>.csv)
+NVT_CHECK_DATE = pd.Timestamp("2020-12-31")
 
 # --- Ereignisse -------------------------------------------------------------
 HALVINGS = [

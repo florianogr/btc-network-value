@@ -32,11 +32,13 @@ data/raw/<datum>/        eingefrorener Datenstand, nie bearbeiten (Herkunft in S
 data/processed/          panel_daily.parquet, panel_monthly.parquet (wird erzeugt)
 src/nvm/config.py        Zeiträume, Halving-Daten, ETF-Start, Snapshot-Datum
 src/nvm/data.py          Download + Laden
-src/nvm/metrics.py       Realized Cap, NVT, SF, Metcalfe
+src/nvm/metrics.py       Realized Cap, NVT, Velocity, SF, Metcalfe, Fair Values
 src/nvm/econometrics.py  ADF/KPSS, Kointegration, VECM, Granger, OOS-R²
 src/nvm/plotting.py      einheitlicher Abbildungsstil (Graustufen-PDF, LaTeX-Tabellen)
 scripts/                 01_download, 02_build_panel, 03_long_run (B), 04_prediction (A), 05_s2f (C), run_all
 notebooks/               nur zum Ausprobieren, Dateiname mit Initialen beginnen (z. B. fo_nvt.ipynb)
+tests/                   pytest-Tests der Kennzahlen und Fair Values
+checks/                  Daten zum Nachrechnen von Hand (wird erzeugt)
 output/                  figures/ und tables/ für Overleaf
 ```
 
@@ -63,7 +65,7 @@ output/                  figures/ und tables/ für Overleaf
 git switch main && git pull
 git switch -c a/nvt              # bzw. b/vecm, c/s2f
 # ... arbeiten ...
-uv run ruff check . && uv run python scripts/run_all.py
+uv run ruff check . && uv run pytest && uv run python scripts/run_all.py
 git add -A && git commit -m "NVT: Granger-Tests"
 git push -u origin a/nvt         # dann Pull Request auf GitHub öffnen
 ```
